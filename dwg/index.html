@@ -42,7 +42,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script type="module">
 import { LibreDwg, Dwg_File_Type } from 'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.12/dist/libredwg-web.js';
-import { renderSvg, detectFrames } from './render.js';
+import { renderSvg, detectFrames } from './render.js?v=2';
 
 const $=id=>document.getElementById(id);
 let lib=null, current=null, fileName='drawing';
