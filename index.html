@@ -1740,7 +1740,24 @@
 // PWA 서비스 워커 등록 (오프라인 지하주차장에서도 앱처럼 열림)
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    const hadController = !!navigator.serviceWorker.controller;
+    let swapping = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // 새 버전이 처음 적용될 때, 아직 사진을 올리지 않은 상태라면 한 번만 새로고침
+      if (swapping || !hadController) return;
+      swapping = true;
+      try {
+        const n = Number(sessionStorage.getItem('mb_sw_reload') || 0);
+        if (n >= 2) return;
+        sessionStorage.setItem('mb_sw_reload', String(n + 1));
+      } catch (e) {
+        return;
+      }
+      if (document.querySelectorAll('.thumb-item').length === 0) location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      if (reg && reg.update) reg.update().catch(() => {});
+    }).catch(() => {});
   });
 }
 </script>

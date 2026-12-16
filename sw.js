@@ -1,4 +1,5 @@
 // 민철's 보드 - 오프라인 지원 서비스 워커
+// v2.1: 카메라 직접 촬영 배포에 맞춰 캐시 갱신 (기존 설치된 앱도 새 index.html을 받도록)
 const CACHE_NAME = 'mincheol-board-v2';
 const ASSETS = [
   './',
