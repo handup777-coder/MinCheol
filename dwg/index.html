@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>민철 DWG→PDF</title>
+<style>
+  body{font-family:sans-serif;margin:0;padding:16px;background:#f4f4f5;color:#111}
+  h1{font-size:20px;margin:4px 0 12px}
+  .card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  button{font-size:16px;padding:12px 16px;border:0;border-radius:10px;background:#2563eb;color:#fff;width:100%;margin-top:8px}
+  button:disabled{background:#a1a1aa}
+  select{font-size:16px;padding:8px;width:100%;margin-top:6px}
+  label{font-size:14px;color:#444}
+  #preview{width:100%;background:#fff;border:1px solid #ddd;border-radius:8px;min-height:120px}
+  #preview svg{width:100%;height:auto;display:block}
+  #status{font-size:14px;color:#444;white-space:pre-wrap;margin-top:8px}
+  .row{display:flex;gap:8px}.row>div{flex:1}
+</style>
+</head>
+<body>
+<h1>📐 민철 DWG→PDF</h1>
+<div class="card">
+  <input type="file" id="file" accept=".dwg,.dxf" style="font-size:16px;width:100%">
+  <div id="status">DWG 또는 DXF 파일을 선택하세요. 파일은 서버로 올라가지 않고 이 기기에서 변환됩니다.</div>
+</div>
+<div class="card">
+  <div class="row">
+    <div><label>용지</label>
+      <select id="paper"><option value="a3">A3 가로</option><option value="a4">A4 가로</option><option value="a4p">A4 세로</option><option value="a3p">A3 세로</option></select></div>
+    <div><label>색상</label>
+      <select id="color"><option value="mono">흑백</option><option value="color">컬러</option></select></div>
+  </div>
+  <button id="pdf" disabled>PDF 저장</button>
+  <button id="share" disabled style="background:#059669">PDF 공유</button>
+</div>
+<div class="card"><div id="preview"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script type="module">
+import { LibreDwg, Dwg_File_Type } from 'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.12/dist/libredwg-web.js';
+import { renderSvg } from './render.js';
+
+const $=id=>document.getElementById(id);
+let lib=null, current=null, fileName='drawing';
+
+async function ensureLib(){
+  if(lib) return lib;
+  $('status').textContent='변환 엔진 불러오는 중… (처음 한 번만)';
+  lib=await LibreDwg.create('https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.12/wasm');
+  return lib;
+}
+async function convert(){
+  const file=$('file').files[0]; if(!file) return;
+  fileName=file.name.replace(/\.(dwg|dxf)$/i,'');
+  try{
+    const engine=await ensureLib();
+    $('status').textContent='도면 읽는 중…';
+    const buf=await file.arrayBuffer();
+    const type=/\.dxf$/i.test(file.name)?Dwg_File_Type.DXF:Dwg_File_Type.DWG;
+    const ptr=engine.dwg_read_data(buf,type);
+    if(!ptr) throw new Error('파일을 읽지 못했습니다');
+    const db=engine.convert(ptr);
+    current={db};
+    engine.dwg_free(ptr);
+    draw();
+  }catch(e){ $('status').textContent='실패: '+e.message; }
+}
+function draw(){
+  if(!current) return;
+  const r=renderSvg(current.db,{mono:$('color').value==='mono'});
+  current.result=r;
+  $('preview').innerHTML=r.svg;
+  const skipped=Object.entries(r.skipped).map(([k,v])=>k+' '+v).join(', ');
+  $('status').textContent=`변환 완료: 요소 ${r.elementCount}개`+(skipped?`\n표시 못 한 요소: ${skipped}`:'');
+  $('pdf').disabled=false; $('share').disabled=false;
+}
+async function makePdf(){
+  const papers={a3:[420,297],a4:[297,210],a4p:[210,297],a3p:[297,420]};
+  const [pw,ph]=papers[$('paper').value];
+  const vb=current.result.viewBox;
+  const dpi=200, scale=dpi/25.4;
+  const margin=10*scale;
+  const cw=Math.round(pw*scale), ch=Math.round(ph*scale);
+  const img=new Image();
+  const svgBlob=new Blob([current.result.svg],{type:'image/svg+xml;charset=utf-8'});
+  img.src=URL.createObjectURL(svgBlob);
+  await img.decode();
+  const canvas=document.createElement('canvas'); canvas.width=cw; canvas.height=ch;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,cw,ch);
+  const s=Math.min((cw-margin*2)/vb.w,(ch-margin*2)/vb.h);
+  const w=vb.w*s,h=vb.h*s;
+  ctx.drawImage(img,(cw-w)/2,(ch-h)/2,w,h);
+  URL.revokeObjectURL(img.src);
+  const {jsPDF}=window.jspdf;
+  const pdf=new jsPDF({orientation:pw>ph?'landscape':'portrait',unit:'mm',format:[pw,ph]});
+  pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,pw,ph);
+  return pdf.output('blob');
+}
+$('file').addEventListener('change',convert);
+$('color').addEventListener('change',draw);
+$('pdf').addEventListener('click',async()=>{
+  $('status').textContent='PDF 만드는 중…';
+  const blob=await makePdf();
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fileName+'.pdf'; a.click();
+  $('status').textContent='PDF 저장 완료';
+});
+$('share').addEventListener('click',async()=>{
+  const blob=await makePdf();
+  const f=new File([blob],fileName+'.pdf',{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})) await navigator.share({files:[f],title:fileName});
+  else $('status').textContent='이 기기에서는 공유가 안 돼요. PDF 저장을 쓰세요.';
+});
+</script>
+</body>
+</html>
