@@ -1,7 +1,8 @@
-// 민철's 보드 - 오프라인 지원 서비스 워커
+// 철's 스탬프 - 오프라인 지원 서비스 워커
+// v4: 앱 이름을 '철's 스탬프'로 변경, 캐시 이름 갱신
 // v3: HTML(index.html/루트)은 네트워크 우선으로 최신 버전을 먼저 받고, 오프라인일 때만 캐시 사용
 //     manifest/icon 같은 정적 자산은 기존처럼 캐시 우선
-const CACHE_NAME = 'mincheol-board-v3';
+const CACHE_NAME = 'mincheol-board-v4';
 const ASSETS = [
   './',
   './index.html',
