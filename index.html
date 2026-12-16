@@ -756,7 +756,16 @@
       const raw = localStorage.getItem('mb_shared_rows');
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // 어제 저장된 '일자'/'날짜' 값이 남지 않도록 불러올 때 오늘 날짜로 갱신한다
+          const today = todayStr();
+          return parsed.map(r => {
+            if (r && typeof r.label === 'string' && /일자|날짜/.test(r.label.replace(/\s+/g, ''))) {
+              return { ...r, value: today };
+            }
+            return r;
+          });
+        }
       }
     } catch (e) {}
     return DEFAULT_ROWS();
@@ -955,10 +964,18 @@
     return lines.length ? lines : [''];
   }
 
-  function drawStampedCanvas(canvas, photo, isPreview = false) {
+  function drawStampedCanvas(canvas, photo, isPreview = false, maxDim = 0) {
     const img = photo.img;
-    const w = img.naturalWidth || img.width;
-    const h = img.naturalHeight || img.height;
+    const srcW = img.naturalWidth || img.width;
+    const srcH = img.naturalHeight || img.height;
+    // maxDim > 0 이면 미리보기용으로 긴 변을 maxDim 이하로 줄여 빠르게 그린다 (0이면 원본 해상도)
+    let w = srcW;
+    let h = srcH;
+    if (maxDim > 0 && Math.max(srcW, srcH) > maxDim) {
+      const ratio = maxDim / Math.max(srcW, srcH);
+      w = Math.max(1, Math.round(srcW * ratio));
+      h = Math.max(1, Math.round(srcH * ratio));
+    }
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
@@ -1016,31 +1033,45 @@
     const rows = photo.rows || sharedRows;
     if (!rows.length) return;
 
+    const margin = Math.max(12, Math.round(Math.min(w, h) * 0.025));
+    const maxBoardH = Math.max(1, h - margin * 2);
     const boardW = Math.round(w * (opts.size / 100));
-    const fontSize = Math.max(13, Math.round(boardW * 0.036));
-    const lineH = Math.round(fontSize * 1.42);
-    const padX = Math.round(fontSize * 0.65);
-    const padY = Math.round(fontSize * 0.42);
     const labelColW = Math.round(boardW * 0.23);
     const valColW = boardW - labelColW;
     const fontWeight = opts.bold === 'bold' ? '700' : '500';
-    const fontStr = `${fontWeight} ${fontSize}px Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
-    ctx.font = fontStr;
+    const baseFont = Math.max(13, Math.round(boardW * 0.036));
 
-    const rowLayouts = rows.map(r => {
-      const lines = wrapLines(ctx, r.value, valColW - padX * 2);
-      const rowH = Math.max(lineH + padY * 2, lines.length * lineH + padY * 2);
-      return { label: r.label, lines, rowH };
-    });
-
-    const boardH = rowLayouts.reduce((s, r) => s + r.rowH, 0);
-    const margin = Math.max(12, Math.round(Math.min(w, h) * 0.025));
+    // 보드판이 사진 높이를 넘치면 글꼴·여백을 비례 축소해 항상 사진 안에 들어오게 한다
+    let fontSize = baseFont;
+    let lineH = 0;
+    let padX = 0;
+    let padY = 0;
+    let fontStr = '';
+    let rowLayouts = [];
+    let boardH = 0;
+    let scale = 1;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      fontSize = baseFont * scale;
+      lineH = fontSize * 1.42;
+      padX = fontSize * 0.65;
+      padY = fontSize * 0.42;
+      fontStr = `${fontWeight} ${fontSize}px Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
+      ctx.font = fontStr;
+      rowLayouts = rows.map(r => {
+        const lines = wrapLines(ctx, r.value, Math.max(1, valColW - padX * 2));
+        const rowH = Math.max(lineH + padY * 2, lines.length * lineH + padY * 2);
+        return { label: r.label, lines, rowH };
+      });
+      boardH = rowLayouts.reduce((s, r) => s + r.rowH, 0);
+      if (boardH <= maxBoardH) break;
+      scale = Math.max(0.005, scale * (maxBoardH / boardH) * 0.97);
+    }
 
     let bx = margin;
     let by = margin;
     if (opts.pos === 'tr') { bx = w - boardW - margin; by = margin; }
-    else if (opts.pos === 'bl') { bx = margin; by = h - boardH - margin; }
-    else if (opts.pos === 'br') { bx = w - boardW - margin; by = h - boardH - margin; }
+    else if (opts.pos === 'bl') { bx = margin; by = Math.max(margin, h - boardH - margin); }
+    else if (opts.pos === 'br') { bx = w - boardW - margin; by = Math.max(margin, h - boardH - margin); }
 
     ctx.save();
     // Background
@@ -1118,7 +1149,7 @@
     currentFileName.textContent = p.name;
     photoIndexLabel.textContent = `${activeIdx + 1} / ${photos.length}`;
     delSelBtn.style.display = (selectedAnnIdx >= 0 && p.annotations[selectedAnnIdx]) ? 'inline-flex' : 'none';
-    drawStampedCanvas(previewCanvas, p, true);
+    drawStampedCanvas(previewCanvas, p, true, 1400);
   }
 
   function renderThumbs() {
@@ -1161,31 +1192,38 @@
   function handleFiles(fileList, selectLast = false) {
     const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
     if (!files.length) return;
-    let loaded = 0;
-    files.forEach(file => {
+    const results = new Array(files.length);
+    let finished = 0;
+    const finish = () => {
+      finished++;
+      if (finished !== files.length) return;
+      // 로딩이 끝난 순서가 아니라 선택한 원래 순서대로 photos에 넣는다
+      results.forEach(item => { if (item) photos.push(item); });
+      if (activeIdx === -1) activeIdx = 0;
+      if (selectLast) activeIdx = photos.length - 1;
+      renderThumbs();
+      renderRowsEditor();
+      renderPreview();
+      showToast(`사진 ${results.filter(Boolean).length}장을 불러왔어요`);
+    };
+    files.forEach((file, index) => {
       const reader = new FileReader();
       reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
-          photos.push({
+          results[index] = {
             id: Date.now() + Math.random(),
             name: file.name,
             img,
             rows: null,
             annotations: []
-          });
-          loaded++;
-          if (activeIdx === -1) activeIdx = 0;
-          if (loaded === files.length) {
-            if (selectLast) activeIdx = photos.length - 1;
-            renderThumbs();
-            renderRowsEditor();
-            renderPreview();
-            showToast(`사진 ${files.length}장을 불러왔어요`);
-          }
+          };
+          finish();
         };
+        img.onerror = finish;
         img.src = ev.target.result;
       };
+      reader.onerror = finish;
       reader.readAsDataURL(file);
     });
   }
@@ -1675,11 +1713,29 @@
     }
   });
 
-  shareKakaoBtn.addEventListener('click', () => {
+  shareKakaoBtn.addEventListener('click', async () => {
     if (activeIdx < 0) return;
     const p = photos[activeIdx];
-    const dataUrl = renderToDataUrl(p, 'image/jpeg', 0.93);
     const fname = outName(p, activeIdx, photos.length, 'jpg');
+    // 1장 공유도 전체 공유처럼 Web Share API를 먼저 시도한다
+    if (navigator.share) {
+      try {
+        const file = await new Promise((resolve) => {
+          const off = document.createElement('canvas');
+          drawStampedCanvas(off, p);
+          off.toBlob(blob => {
+            resolve(blob ? new File([blob], fname, { type: 'image/jpeg' }) : null);
+          }, 'image/jpeg', 0.93);
+        });
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "민철's 보드 현장 사진" });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const dataUrl = renderToDataUrl(p, 'image/jpeg', 0.93);
     triggerDownloadUrl(dataUrl, fname);
     showToast('공유 창이 열리면 카카오톡을 선택해 주세요');
   });

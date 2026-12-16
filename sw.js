@@ -1,6 +1,7 @@
 // 민철's 보드 - 오프라인 지원 서비스 워커
-// v2.1: 카메라 직접 촬영 배포에 맞춰 캐시 갱신 (기존 설치된 앱도 새 index.html을 받도록)
-const CACHE_NAME = 'mincheol-board-v2';
+// v3: HTML(index.html/루트)은 네트워크 우선으로 최신 버전을 먼저 받고, 오프라인일 때만 캐시 사용
+//     manifest/icon 같은 정적 자산은 기존처럼 캐시 우선
+const CACHE_NAME = 'mincheol-board-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -32,12 +33,43 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// 캐시 우선, 실패 시 네트워크 → 성공 시 캐시에 저장
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   if (!req.url.startsWith(self.location.origin)) return;
 
+  const url = new URL(req.url);
+  const scopePath = new URL(self.registration.scope).pathname;
+  const isHTML = req.mode === 'navigate' ||
+    url.pathname === scopePath ||
+    url.pathname === scopePath + 'index.html' ||
+    url.pathname.endsWith('/index.html');
+
+  if (isHTML) {
+    // 네트워크 우선: 최신 HTML을 받아 캐시에 넣고, 실패(오프라인)하면 캐시로 대체
+    event.respondWith(
+      fetch(req.url, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put('./', copy.clone());
+              cache.put('./index.html', copy);
+            });
+            return res;
+          }
+          return caches.match(req, { ignoreSearch: true })
+            .then((cached) => cached || res);
+        })
+        .catch(() => caches.match(req, { ignoreSearch: true })
+          .then((cached) => cached || caches.match('./index.html'))
+          .then((cached) => cached || caches.match('./'))
+        )
+    );
+    return;
+  }
+
+  // 정적 자산은 캐시 우선, 실패 시 네트워크 → 성공 시 캐시에 저장
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
@@ -47,10 +79,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }
         return res;
-      }).catch(() => {
-        if (req.mode === 'navigate') return caches.match('./index.html');
-        return new Response('오프라인 상태입니다.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-      });
+      }).catch(() => new Response('오프라인 상태입니다.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
     })
   );
 });
