@@ -29,6 +29,8 @@
   <div class="row">
     <div><label>용지</label>
       <select id="paper"><option value="a3">A3 가로</option><option value="a4">A4 가로</option><option value="a4p">A4 세로</option><option value="a3p">A3 세로</option></select></div>
+    <div><label>출력 방식</label>
+      <select id="mode"><option value="frames">도곽별 (페이지 나눔)</option><option value="whole">전체 한 장</option></select></div>
     <div><label>색상</label>
       <select id="color"><option value="mono">흑백</option><option value="color">컬러</option></select></div>
   </div>
@@ -40,7 +42,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script type="module">
 import { LibreDwg, Dwg_File_Type } from 'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.12/dist/libredwg-web.js';
-import { renderSvg } from './render.js';
+import { renderSvg, detectFrames } from './render.js';
 
 const $=id=>document.getElementById(id);
 let lib=null, current=null, fileName='drawing';
@@ -62,7 +64,7 @@ async function convert(){
     const ptr=engine.dwg_read_data(buf,type);
     if(!ptr) throw new Error('파일을 읽지 못했습니다');
     const db=engine.convert(ptr);
-    current={db};
+    current={db,frames:detectFrames(db)};
     engine.dwg_free(ptr);
     draw();
   }catch(e){ $('status').textContent='실패: '+e.message; }
@@ -73,19 +75,15 @@ function draw(){
   current.result=r;
   $('preview').innerHTML=r.svg;
   const skipped=Object.entries(r.skipped).map(([k,v])=>k+' '+v).join(', ');
-  $('status').textContent=`변환 완료: 요소 ${r.elementCount}개`+(skipped?`\n표시 못 한 요소: ${skipped}`:'');
+  const fc=current.frames.length;
+  $('status').textContent=`변환 완료: 요소 ${r.elementCount}개`+(fc?`\n도곽 ${fc}개 감지됨`:'\n도곽을 찾지 못해 전체 한 장으로 출력합니다')+(skipped?`\n표시 못 한 요소: ${skipped}`:'');
   $('pdf').disabled=false; $('share').disabled=false;
 }
-async function makePdf(){
-  const papers={a3:[420,297],a4:[297,210],a4p:[210,297],a3p:[297,420]};
-  const [pw,ph]=papers[$('paper').value];
-  const vb=current.result.viewBox;
-  const dpi=200, scale=dpi/25.4;
-  const margin=10*scale;
+async function svgToCanvas(svg,vb,pw,ph){
+  const dpi=200, scale=dpi/25.4, margin=10*scale;
   const cw=Math.round(pw*scale), ch=Math.round(ph*scale);
   const img=new Image();
-  const svgBlob=new Blob([current.result.svg],{type:'image/svg+xml;charset=utf-8'});
-  img.src=URL.createObjectURL(svgBlob);
+  img.src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
   await img.decode();
   const canvas=document.createElement('canvas'); canvas.width=cw; canvas.height=ch;
   const ctx=canvas.getContext('2d');
@@ -94,8 +92,25 @@ async function makePdf(){
   const w=vb.w*s,h=vb.h*s;
   ctx.drawImage(img,(cw-w)/2,(ch-h)/2,w,h);
   URL.revokeObjectURL(img.src);
+  return canvas;
+}
+async function makePdf(){
+  const papers={a3:[420,297],a4:[297,210],a4p:[210,297],a3p:[297,420]};
+  const [pw,ph]=papers[$('paper').value];
   const {jsPDF}=window.jspdf;
   const pdf=new jsPDF({orientation:pw>ph?'landscape':'portrait',unit:'mm',format:[pw,ph]});
+  const mono=$('color').value==='mono';
+  if($('mode').value==='frames'&&current.frames.length){
+    for(let i=0;i<current.frames.length;i++){
+      if(i>0) pdf.addPage([pw,ph],pw>ph?'landscape':'portrait');
+      const r=renderSvg(current.db,{mono,frame:current.frames[i]});
+      const canvas=await svgToCanvas(r.svg,r.viewBox,pw,ph);
+      pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,pw,ph);
+    }
+    return pdf.output('blob');
+  }
+  const vb=current.result.viewBox;
+  const canvas=await svgToCanvas(current.result.svg,vb,pw,ph);
   pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,pw,ph);
   return pdf.output('blob');
 }

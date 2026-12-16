@@ -100,7 +100,7 @@ export function renderSvg(db, opts={}) {
       case 'LINE': emitPath([e.startPoint,e.endPoint],false,color,t); break;
       case 'LWPOLYLINE': case 'POLYLINE2D': case 'POLYLINE3D': {
         const vs=e.vertices||[]; const pts=[];
-        const closed=!!(e.flag&1);
+        const closed=!!(e.flag&1)||!!(e.flag&512);
         vs.forEach((v,i)=>{
           pts.push({x:v.x,y:v.y});
           const next=vs[i+1]||(closed?vs[0]:null);
@@ -170,9 +170,66 @@ export function renderSvg(db, opts={}) {
   const model=blocks['*Model_Space'];
   renderEntities(model?model.entities:db.entities, ID, null, 0);
   if(!isFinite(bounds.minX)) throw new Error('그릴 수 있는 도면 요소가 없습니다');
-  const pad=Math.max(bounds.maxX-bounds.minX,bounds.maxY-bounds.minY)*0.02||1;
-  const vb={x:bounds.minX-pad,y:-(bounds.maxY+pad),w:(bounds.maxX-bounds.minX)+pad*2,h:(bounds.maxY-bounds.minY)+pad*2};
+  let vb;
+  if(opts.frame){
+    const fr=opts.frame, pad=Math.max(fr.w,fr.h)*0.01;
+    vb={x:fr.minX-pad,y:-(fr.maxY+pad),w:fr.w+pad*2,h:fr.h+pad*2};
+  }else{
+    const pad=Math.max(bounds.maxX-bounds.minX,bounds.maxY-bounds.minY)*0.02||1;
+    vb={x:bounds.minX-pad,y:-(bounds.maxY+pad),w:(bounds.maxX-bounds.minX)+pad*2,h:(bounds.maxY-bounds.minY)+pad*2};
+  }
   const lw=Math.max(vb.w,vb.h)/800; const body=parts.join('').split('__LW__').join(String(f(lw)));
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(vb.x)} ${f(vb.y)} ${f(vb.w)} ${f(vb.h)}" width="${f(vb.w)}" height="${f(vb.h)}"><rect x="${f(vb.x)}" y="${f(vb.y)}" width="${f(vb.w)}" height="${f(vb.h)}" fill="#ffffff"/>${body}</svg>`;
   return {svg, bounds, viewBox:vb, skipped, elementCount:parts.length};
+}
+
+// 도곽(도면 틀) 감지: 닫힌 직사각형 폴리라인 후보 중 가장 바깥쪽만 남긴다
+export function detectFrames(db){
+  const blocks={};
+  for(const b of db.tables?.BLOCK_RECORD?.entries||[]) blocks[b.name]=b;
+  const cand=[];
+  const ID={a:1,b:0,c:0,d:1,e:0,f:0};
+  const apply=(t,p)=>({x:t.a*p.x+t.c*p.y+t.e,y:t.b*p.x+t.d*p.y+t.f});
+  const compose=(t,u)=>({a:t.a*u.a+t.c*u.b,b:t.b*u.a+t.d*u.b,c:t.a*u.c+t.c*u.d,d:t.b*u.c+t.d*u.d,e:t.a*u.e+t.c*u.f+t.e,f:t.b*u.e+t.d*u.f+t.f});
+  function rectOf(e,t){
+    if(e.type!=='LWPOLYLINE'&&e.type!=='POLYLINE2D') return null;
+    const vs=e.vertices||[];
+    if(vs.length<4||vs.length>5) return null;
+    if(vs.some(v=>v.bulge)) return null;
+    const pts=vs.map(v=>apply(t,v));
+    const xs=pts.map(p=>p.x), ys=pts.map(p=>p.y);
+    const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+    const w=maxX-minX,h=maxY-minY;
+    if(w<=0||h<=0) return null;
+    // 모든 점이 사각형 경계 위에 있는지
+    const onEdge=pts.every(p=>Math.abs(p.x-minX)<w*0.01||Math.abs(p.x-maxX)<w*0.01||Math.abs(p.y-minY)<h*0.01||Math.abs(p.y-maxY)<h*0.01);
+    if(!onEdge) return null;
+    const aspect=w/h; if(aspect<0.4||aspect>2.5) return null;
+    return {minX,minY,maxX,maxY,w,h,area:w*h,layer:e.layer};
+  }
+  function walk(entities,t,depth){
+    if(depth>6) return;
+    for(const e of entities||[]){
+      const r=rectOf(e,t); if(r) cand.push(r);
+      if(e.type==='INSERT'&&blocks[e.name]){
+        const blk=blocks[e.name],rot=e.rotation||0,sx=e.xScale??1,sy=e.yScale??1;
+        const local={a:Math.cos(rot)*sx,b:Math.sin(rot)*sx,c:-Math.sin(rot)*sy,d:Math.cos(rot)*sy,
+          e:e.insertionPoint.x-(blk.basePoint?.x||0)*sx,f:e.insertionPoint.y-(blk.basePoint?.y||0)*sy};
+        walk(blk.entities,compose(t,local),depth+1);
+      }
+    }
+  }
+  const model=blocks['*Model_Space'];
+  walk(model?model.entities:db.entities,ID,0);
+  if(!cand.length) return [];
+  const maxArea=Math.max(...cand.map(c=>c.area));
+  // 가장 큰 도곽의 30% 이상 크기만 (작은 표/범례 상자 제외)
+  let frames=cand.filter(c=>c.area>=maxArea*0.3);
+  // 중복 제거
+  frames=frames.filter((c,i)=>frames.findIndex(o=>Math.abs(o.minX-c.minX)<c.w*0.01&&Math.abs(o.minY-c.minY)<c.h*0.01&&Math.abs(o.maxX-c.maxX)<c.w*0.01&&Math.abs(o.maxY-c.maxY)<c.h*0.01)===i);
+  // 다른 도곽 안에 완전히 들어간 것은 제외 (안쪽 틀)
+  frames=frames.filter(c=>!frames.some(o=>o!==c&&o.minX<=c.minX&&o.minY<=c.minY&&o.maxX>=c.maxX&&o.maxY>=c.maxY&&o.area>c.area*1.05));
+  // 읽기 순서: 위쪽 행부터, 왼쪽부터
+  frames.sort((a,b)=>{const rowH=Math.max(a.h,b.h)*0.5; if(Math.abs(a.maxY-b.maxY)>rowH) return b.maxY-a.maxY; return a.minX-b.minX;});
+  return frames;
 }
