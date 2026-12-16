@@ -495,6 +495,72 @@
     grid-column: 1 / -1;
   }
 
+  /* 카메라 직접 촬영 모달 */
+  #camModal {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: #000;
+    display: none;
+    flex-direction: column;
+    overscroll-behavior: contain;
+  }
+  #camModal.open { display: flex; }
+  #camVideo {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    height: auto;
+    max-height: 100%;
+    object-fit: contain;
+    background: #000;
+    display: block;
+  }
+  .cam-hint {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 88vw;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.5);
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  .cam-bar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
+    background: rgba(0, 0, 0, 0.94);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  #camCloseBtn {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.32);
+    color: #fff;
+    padding: 12px 22px;
+    font-size: 14px;
+    border-radius: 999px;
+  }
+  #camShootBtn {
+    background: #fff;
+    border-color: #fff;
+    color: #111827;
+    padding: 15px 38px;
+    font-size: 17px;
+    font-weight: 800;
+    border-radius: 999px;
+  }
+
   .toast {
     position: fixed;
     left: 50%;
@@ -509,7 +575,7 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.2s, transform 0.2s;
-    z-index: 50;
+    z-index: 90;
     white-space: nowrap;
     max-width: 92vw;
     overflow: hidden;
@@ -656,6 +722,16 @@
   </div>
 </main>
 
+<!-- 카메라 직접 촬영 -->
+<div id="camModal" aria-hidden="true">
+  <div class="cam-hint">촬영하면 자동으로 목록에 추가됩니다</div>
+  <video id="camVideo" autoplay playsinline muted></video>
+  <div class="cam-bar">
+    <button type="button" id="camCloseBtn">닫기</button>
+    <button type="button" id="camShootBtn">📸 촬영</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -749,6 +825,11 @@
   const saveOneBtn = document.getElementById('saveOneBtn');
   const saveAllBtn = document.getElementById('saveAllBtn');
   const toastEl = document.getElementById('toast');
+  const camModal = document.getElementById('camModal');
+  const camVideo = document.getElementById('camVideo');
+  const camCloseBtn = document.getElementById('camCloseBtn');
+  const camShootBtn = document.getElementById('camShootBtn');
+  let camStream = null;
 
   let toastTimer = null;
   function showToast(msg) {
@@ -1109,9 +1190,118 @@
     });
   }
 
+  // 카메라 직접 촬영 (getUserMedia)
+  function cameraSupported() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  }
+
+  function stopCamStream() {
+    if (camStream) {
+      camStream.getTracks().forEach(track => {
+        try { track.stop(); } catch (e) {}
+      });
+      camStream = null;
+    }
+    try { camVideo.pause(); } catch (e) {}
+    camVideo.srcObject = null;
+  }
+
+  function closeCamModal() {
+    stopCamStream();
+    camModal.classList.remove('open');
+    camModal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  }
+
+  function addCameraPhoto(dataUrl) {
+    const img = new Image();
+    img.onload = () => {
+      photos.push({
+        id: Date.now() + Math.random(),
+        name: 'camera_' + Date.now() + '.jpg',
+        img,
+        rows: null,
+        annotations: []
+      });
+      activeIdx = photos.length - 1;
+      renderThumbs();
+      renderRowsEditor();
+      renderPreview();
+    };
+    img.src = dataUrl;
+  }
+
+  async function openCamera() {
+    if (!cameraSupported()) {
+      cameraInput.click();
+      return;
+    }
+    camShootBtn.disabled = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        },
+        audio: false
+      });
+      camStream = stream;
+      camVideo.srcObject = stream;
+      camModal.classList.add('open');
+      camModal.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+      try { await camVideo.play(); } catch (e) {}
+      camShootBtn.disabled = false;
+    } catch (err) {
+      stopCamStream();
+      closeCamModal();
+      showToast('카메라 권한을 허용하거나 파일 선택을 이용해 주세요');
+      const name = err && err.name;
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError' ||
+          name === 'NotSupportedError' || name === 'OverconstrainedError' ||
+          name === 'TypeError') {
+        cameraInput.click();
+      }
+    }
+  }
+
+  camShootBtn.addEventListener('click', () => {
+    const vw = camVideo.videoWidth || 0;
+    const vh = camVideo.videoHeight || 0;
+    if (!camStream || !vw || !vh) {
+      showToast('카메라 화면이 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요');
+      return;
+    }
+    camShootBtn.disabled = true;
+    let dataUrl = '';
+    try {
+      const off = document.createElement('canvas');
+      off.width = vw;
+      off.height = vh;
+      const ctx = off.getContext('2d');
+      ctx.drawImage(camVideo, 0, 0, vw, vh);
+      dataUrl = off.toDataURL('image/jpeg', 0.94);
+    } catch (e) {
+      dataUrl = '';
+    }
+    closeCamModal();
+    if (dataUrl) {
+      addCameraPhoto(dataUrl);
+      showToast('사진을 1장 촬영했어요');
+    } else {
+      showToast('사진을 찍지 못했어요. 다시 시도해 주세요');
+    }
+  });
+
+  camCloseBtn.addEventListener('click', closeCamModal);
+  window.addEventListener('pagehide', () => {
+    if (camModal.classList.contains('open')) closeCamModal();
+  });
+
   // Events
   pickFilesBtn.addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
-  takePhotoBtn.addEventListener('click', (e) => { e.stopPropagation(); cameraInput.click(); });
+  takePhotoBtn.addEventListener('click', (e) => { e.stopPropagation(); openCamera(); });
   dropzone.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => {
     handleFiles(fileInput.files, false);

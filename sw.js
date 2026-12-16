@@ -1,5 +1,5 @@
 // 민철's 보드 - 오프라인 지원 서비스 워커
-const CACHE_NAME = 'mincheol-board-v1';
+const CACHE_NAME = 'mincheol-board-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,12 @@ const ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSETS))
+      .then((cache) => Promise.all(ASSETS.map((url) =>
+        // HTTP 캐시를 건너뛰고 네트워크에서 새 파일을 받아 둔다
+        fetch(new Request(url, { cache: 'reload' }))
+          .then((res) => (res && res.ok ? cache.put(url, res) : null))
+          .catch(() => null)
+      )))
       .then(() => self.skipWaiting())
   );
 });
