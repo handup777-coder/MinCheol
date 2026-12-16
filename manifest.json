@@ -1,6 +1,6 @@
 {
-  "name": "철's 스탬프",
-  "short_name": "철's 스탬프",
+  "name": "민철보드",
+  "short_name": "민철보드",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

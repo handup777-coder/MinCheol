@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>철's 스탬프</title>
+<title>민철보드</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1e3a5f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="철's 스탬프">
+<meta name="apple-mobile-web-app-title" content="민철보드">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <style>
@@ -591,7 +591,7 @@
 
 <header>
   <div class="brand">
-    <span>📋 철's 스탬프</span>
+    <span>📋 민철보드</span>
     <span class="brand-badge">현장 사진 보드판</span>
   </div>
   <div class="header-sub" id="photoCountHeader">사진 0장</div>
@@ -1728,7 +1728,7 @@
           }, 'image/jpeg', 0.93);
         });
         if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: "철's 스탬프 현장 사진" });
+          await navigator.share({ files: [file], title: "민철보드 현장 사진" });
           return;
         }
       } catch (err) {
@@ -1752,7 +1752,7 @@
           }, 'image/jpeg', 0.93);
         })));
         if (navigator.canShare({ files })) {
-          await navigator.share({ files, title: "철's 스탬프 현장 사진" });
+          await navigator.share({ files, title: "민철보드 현장 사진" });
           return;
         }
       } catch (err) {
