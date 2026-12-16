@@ -205,6 +205,13 @@ function renderSvg(db, opts={}) {
       case 'MLINE': {
         const vs=(e.vertices||[]).map(v=>v.vertex||v);
         if(vs.length>1) emitPath(vs,false,color,t); break; }
+      case 'WIPEOUT': {
+        const pts=(e.clippingBoundaryPath||[]).map(bp=>({
+          x:e.position.x+e.uPixel.x*(bp.x+0.5)+e.vPixel.x*(0.5-bp.y),
+          y:e.position.y+e.uPixel.y*(bp.x+0.5)+e.vPixel.y*(0.5-bp.y)}));
+        if(pts.length>2){ const tp=pts.map(q=>apply(t,q)); tp.forEach(q=>grow(q.x,q.y));
+          parts.push(`<path d="${pathFromPoints(tp,true)}" fill="#ffffff" stroke="none"/>`); }
+        break; }
       case 'LEADER': if(e.vertices?.length) emitPath(e.vertices,false,color,t); break;
       case 'XLINE': case 'RAY': skipped[e.type]=(skipped[e.type]||0)+1; break; // infinite lines excluded from bounds
       default: skipped[e.type]=(skipped[e.type]||0)+1;
@@ -314,7 +321,7 @@ async function convert(){
 }
 function draw(){
   if(!current) return;
-  const r=renderSvg(current.db,{mono:$('color').value==='mono'});
+  const r=renderSvg(current.db,{mono:$('color').value==='mono',frame:($('mode').value==='frames'&&current.frames.length)?current.frames[0]:undefined});
   current.result=r;
   $('preview').innerHTML=r.svg;
   const skipped=Object.entries(r.skipped).map(([k,v])=>k+' '+v).join(', ');
@@ -359,6 +366,7 @@ async function makePdf(){
 }
 $('file').addEventListener('change',convert);
 $('color').addEventListener('change',draw);
+$('mode').addEventListener('change',draw);
 $('pdf').addEventListener('click',async()=>{
   $('status').textContent='PDF 만드는 중…';
   const blob=await makePdf();
