@@ -323,7 +323,7 @@ function draw(){
   $('pdf').disabled=false; $('share').disabled=false;
 }
 async function svgToCanvas(svg,vb,pw,ph){
-  const dpi=200, scale=dpi/25.4, margin=10*scale;
+  const dpi=300, scale=dpi/25.4, margin=10*scale;
   const cw=Math.round(pw*scale), ch=Math.round(ph*scale);
   const img=new Image();
   img.src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
@@ -348,13 +348,13 @@ async function makePdf(){
       if(i>0) pdf.addPage([pw,ph],pw>ph?'landscape':'portrait');
       const r=renderSvg(current.db,{mono,frame:current.frames[i]});
       const canvas=await svgToCanvas(r.svg,r.viewBox,pw,ph);
-      pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,pw,ph);
+      pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,pw,ph);
     }
     return pdf.output('blob');
   }
   const vb=current.result.viewBox;
   const canvas=await svgToCanvas(current.result.svg,vb,pw,ph);
-  pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,pw,ph);
+  pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,pw,ph);
   return pdf.output('blob');
 }
 $('file').addEventListener('change',convert);
