@@ -107,11 +107,6 @@ button{font-family:inherit}
 .border-sample{width:40px;height:50px;display:block;flex:none;background:#fff}
 .sample-red{border:4px solid #b91c1c}
 .sample-double{border:4px solid #7f1d1d;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3.5px #b91c1c}
-.paper-sample{display:block;flex:none;background:#fff;border:2px solid #9a8f7f}
-.paper-portrait{width:34px;height:46px}
-.paper-landscape{width:46px;height:34px}
-.paper-a4{width:28px;height:38px}
-.paper-a3{width:38px;height:50px}
 
 .save-help{margin:-4px 0 12px;font-size:17px;color:#6b5f50;font-weight:700;line-height:1.4}
 .saved-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
@@ -188,6 +183,23 @@ button{font-family:inherit}
 }
 .date-hint{margin:10px 2px 0;font-size:15px;font-weight:700;color:#8a7d6c;line-height:1.4}
 .date-hint b{color:#5a3a12}
+
+/* ===== 용지 (맨 위 — 처음에 종이 크기·방향부터 고른다) ===== */
+.paper-card{padding:12px 14px;background:#fffaf0;border-color:#e6d9bd}
+.paper-grid{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:center}
+.paper-label{font-size:18px;font-weight:800;color:#6b5b45;white-space:nowrap}
+.seg-paper{display:flex;align-items:center;justify-content:center;min-height:54px;padding:4px 6px;font-family:inherit;font-size:20px;font-weight:800;line-height:1.15;border-radius:12px;border:3px solid #d8cdb9;background:#fff;color:#3c342c;cursor:pointer}
+.seg-paper:active{transform:scale(.98)}
+.seg-paper small{display:block;font-size:13px;font-weight:700;color:#8a7d6c;margin-top:1px}
+.seg-paper.active{border-color:var(--wine);box-shadow:0 0 0 3px rgba(122,34,32,.18);color:var(--wine)}
+.seg-paper.active small{color:#8a4b48}
+@media (max-width:430px){
+  .paper-card{padding:10px 12px}
+  .paper-grid{gap:6px}
+  .paper-label{font-size:16px}
+  .seg-paper{min-height:50px;font-size:18px;border-width:2px}
+  .seg-paper small{font-size:12px}
+}
 
 /* ===== 모양·종이 접어두기 ===== */
 .shape-card{padding:0;overflow:hidden}
@@ -290,6 +302,17 @@ button{font-family:inherit}
   </aside>
 
   <div class="controls no-print">
+    <section class="card paper-card" aria-label="용지 고르기">
+      <div class="paper-grid">
+        <span class="paper-label">📄 용지</span>
+        <button type="button" class="seg-paper" data-paper="A4">A4<small>보통</small></button>
+        <button type="button" class="seg-paper" data-paper="A3">A3<small>큰 공고문</small></button>
+        <span class="paper-label">↔️ 방향</span>
+        <button type="button" class="seg-paper" data-orient="portrait">세로</button>
+        <button type="button" class="seg-paper" data-orient="landscape">가로</button>
+      </div>
+    </section>
+
     <section class="card">
       <h2><span class="stepnum">1</span> 제목 고르기</h2>
       <div class="preset-grid" id="titlePresets"></div>
@@ -352,7 +375,7 @@ button{font-family:inherit}
 
     <section class="card shape-card">
       <button type="button" class="shape-toggle" id="btnShapeToggle" aria-expanded="false" aria-controls="shapePanel">
-        <span>⚙️ 모양·종이 바꾸기<small>안 건드려도 돼요</small></span>
+        <span>⚙️ 로고·테두리 바꾸기<small>안 건드려도 돼요</small></span>
         <span class="shape-caret" aria-hidden="true">▸</span>
       </button>
       <div class="shape-panel" id="shapePanel" hidden>
@@ -385,16 +408,6 @@ button{font-family:inherit}
       <div class="toggle-row">
         <button type="button" class="border-btn" data-border="double"><span class="border-sample sample-double"></span><span>갈색 이중 테두리</span></button>
         <button type="button" class="border-btn" data-border="red"><span class="border-sample sample-red"></span><span>빨간 테두리</span></button>
-      </div>
-      <div class="sub-head">종이 크기</div>
-      <div class="toggle-row">
-        <button type="button" class="border-btn" data-paper="A4"><span class="paper-sample paper-a4"></span><span>A4 (보통)</span></button>
-        <button type="button" class="border-btn" data-paper="A3"><span class="paper-sample paper-a3"></span><span>A3 (큰 공고문)</span></button>
-      </div>
-      <div class="sub-head">종이 방향</div>
-      <div class="toggle-row">
-        <button type="button" class="border-btn" data-orient="portrait"><span class="paper-sample paper-portrait"></span><span>세로</span></button>
-        <button type="button" class="border-btn" data-orient="landscape"><span class="paper-sample paper-landscape"></span><span>가로</span></button>
       </div>
       </div>
     </section>
@@ -513,8 +526,9 @@ var DEFAULT_PHRASES = ['배관 누수 작업 예정', '이동 주차 부탁드�
 var STORAGE_KEY = 'ddakddak_notice_settings_v1';
 var PHRASE_COUNT = 4;  // 내용 빠른 문구는 4개까지 (예전 저장분이 더 있어도 4개만 쓴다)
 
-/* 기본값: 상단 와인 로고 + 하단 골드 로고 + 갈색 이중 테두리 (원본 양식) */
-var DEFAULTS = { topLogo: true, bottomLogo: true, topStyle: 'wine', bottomStyle: 'gold', bottomWoori: true, border: 'double', orientation: 'portrait', paper: 'A4' };
+/* 기본값: A4 가로 + 상단 와인 로고 + 하단 골드 로고 + 갈색 이중 테두리 */
+var DEFAULTS = { topLogo: true, bottomLogo: true, topStyle: 'wine', bottomStyle: 'gold', bottomWoori: true, border: 'double', orientation: 'landscape', paper: 'A4' };
+var SETTINGS_VERSION = 2;   /* 2: 처음 기본 용지를 A4 가로로 옮긴 판 */
 var settings = loadSettings();
 var savedNotices = loadSavedList();
 var presets = loadPresets();
@@ -1199,6 +1213,8 @@ function loadSettings(){
   if (out.border !== 'red' && out.border !== 'double') out.border = DEFAULTS.border;
   if (out.orientation !== 'portrait' && out.orientation !== 'landscape') out.orientation = DEFAULTS.orientation;
   if (out.paper !== 'A4' && out.paper !== 'A3') out.paper = DEFAULTS.paper;
+  /* 이전 판의 기본값은 'A4 세로'였다 — 저장된 설정에 표시가 없으면 한 번만 새 기본값(A4 가로)으로 옮긴다 */
+  if (!s.sv && ('orientation' in s)) out.orientation = DEFAULTS.orientation;
   out.topLogo = !!out.topLogo;
   out.bottomLogo = !!out.bottomLogo;
   return out;
@@ -1267,6 +1283,7 @@ function saveSettings(){
     var data = {};
     Object.keys(DEFAULTS).forEach(function(k){ data[k] = settings[k]; });
     data.last = { title: titleText, body: bodyText, emphasis: emphasisText };
+    data.sv = SETTINGS_VERSION;
     data.saved = savedNotices.slice(0, 5);
     data.presets = presets;
     data.phrases = phrases;
@@ -1749,7 +1766,7 @@ function resetAll(){
   askConfirm({
     icon: '🔄',
     title: '정말 처음 상태로 돌릴까요?',
-    message: '제목 예시와 내용 문구, 로고·테두리 같은 설정이\n처음 상태로 돌아가요.\n지금 쓰고 있는 제목·내용과 저장해 둔 내 안내문은 그대로 남아요.',
+    message: '제목 예시와 내용 문구, 용지·로고·테두리 같은 설정이\n처음 상태로 돌아가요.\n지금 쓰고 있는 제목·내용과 저장해 둔 내 안내문은 그대로 남아요.',
     yes: '네, 되돌릴게요',
     no: '취소'
   }).then(function(ok){ if (ok) doResetAll(); });
