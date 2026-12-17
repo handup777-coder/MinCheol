@@ -739,15 +739,17 @@ function computeLayout(){
      (본문은 제목의 78%를 넘지 않게 해 제목과 본문의 크기 차이를 지킨다) */
   function compose(titleCapH){
     var t = hasTitle ? fitTitleBlock(titleText, textMaxW, titleCapH, 3) : null;
+    // 제목이 클수록 제목과 본문 사이를 넓게 띄운다
+    var gp = Math.max(gapTB, t ? Math.round(t.size * 0.16) : 0);
     var b = null;
     if (hasBody){
       var th = t ? t.lines.length * t.lineH : 0;
-      var avail = boxH - th - (t ? gapTB : 0);
+      var avail = boxH - th - (t ? gp : 0);
       var maxB = t ? t.size / 1.28 : textMaxW;
       b = fitBody(bodyParas, textMaxW, avail, maxB);
     }
-    var tot = (t ? t.lines.length * t.lineH : 0) + (t && b ? gapTB : 0) + (b ? b.lines.length * b.lineH : 0);
-    return { title: t, body: b, total: tot };
+    var tot = (t ? t.lines.length * t.lineH : 0) + (t && b ? gp : 0) + (b ? b.lines.length * b.lineH : 0);
+    return { title: t, body: b, total: tot, gap: gp };
   }
 
   /* 제목·본문 크기 조합 고르기:
@@ -784,20 +786,21 @@ function computeLayout(){
   // 글이 아주 길어 본문이 자리를 못 찾으면 제목을 줄이고, 그래도 안 되면 제목을 빼고 본문만
   if (hasBody && !pick.body){
     var narrow = compose(boxH * 0.28);
-    pick = narrow.body ? narrow : { title: null, body: null, total: 0 };
+    pick = narrow.body ? narrow : { title: null, body: null, total: 0, gap: 0 };
     if (!pick.body){
       var allLines = wrapRich(bodyParas, 12, '700', textMaxW);
-      pick = { title: null, body: { size: 12, lineH: 12 * 1.34, lines: allLines }, total: allLines.length * 12 * 1.34 };
+      pick = { title: null, body: { size: 12, lineH: 12 * 1.34, lines: allLines }, total: allLines.length * 12 * 1.34, gap: 0 };
     }
   }
   var title = pick.title, body = pick.body;
+  var gapUsed = pick.gap || gapTB;
 
   var titleH = title ? title.lines.length * title.lineH : 0;
   var bodyH = body ? body.lines.length * body.lineH : 0;
 
-  var total = titleH + (title && body ? gapTB : 0) + bodyH;
+  var total = titleH + (title && body ? gapUsed : 0) + bodyH;
   var y = mainTop + Math.max(0, (mainH - total) / 2);
-  if (title){ title.top = y; y += titleH + (body ? gapTB : 0); }
+  if (title){ title.top = y; y += titleH + (body ? gapUsed : 0); }
   if (body){ body.top = y; }
 
   var out = { W: W, H: H, box: box, cx: cx, cy: cy, cw: cw, ch: ch, topB: topB, botB: botB,
