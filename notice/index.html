@@ -49,6 +49,21 @@ button{font-family:inherit}
 .preset{min-height:70px;font-size:25px;font-weight:800;border-radius:14px;border:3px solid #d8cdb9;background:#fbf8f2;color:var(--ink);cursor:pointer;padding:6px 4px;line-height:1.15}
 .preset:active{transform:scale(.98)}
 .preset.active{background:var(--wine);border-color:var(--wine-dark);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+.preset-tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tool-btn{min-height:58px;font-size:19px;font-weight:800;border-radius:14px;border:3px solid #d8cdb9;background:#f7f2e8;color:#4a4038;cursor:pointer;padding:6px 8px;line-height:1.2}
+.tool-btn:active{transform:scale(.98)}
+.tool-btn.active{background:var(--wine);border-color:var(--wine-dark);color:#fff}
+.preset-hint{display:none;margin:12px 2px 0;font-size:18px;line-height:1.4;font-weight:800;color:#7a2220;background:#fff4e8;border:2px dashed #e0a86a;border-radius:12px;padding:10px 12px}
+.preset-hint.show{display:block}
+.preset-grid.editing .preset{border-style:dashed;border-color:#c08a00;background:#fffbeb}
+.preset-grid.editing .preset::after{content:' ✏️';font-size:16px}
+.preset-editor{display:none;margin-top:12px;padding:14px;border:3px solid #e2cfa4;border-radius:16px;background:#fffdf6}
+.preset-editor.show{display:block}
+.pe-head{font-size:21px;font-weight:800;color:var(--wine);margin-bottom:4px}
+.pe-actions{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin-top:14px}
+.pe-save{min-height:66px;font-size:23px;font-weight:800;border-radius:14px;border:none;background:#2f6b3a;color:#fff;box-shadow:0 4px 0 #1e4a27;cursor:pointer}
+.pe-cancel{min-height:66px;font-size:22px;font-weight:800;border-radius:14px;border:3px solid #d8cdb9;background:#f7f2e8;color:#4a4038;cursor:pointer;font-family:inherit}
+.pe-save:active,.pe-cancel:active{transform:scale(.99)}
 
 .big-input,.big-textarea{width:100%;font-family:inherit;font-size:26px;font-weight:700;padding:13px 14px;border-radius:14px;border:3px solid #cfc3ad;background:#fffdf9;color:#1c1a17}
 .big-textarea{min-height:150px;resize:vertical;line-height:1.35}
@@ -185,6 +200,23 @@ button{font-family:inherit}
     <section class="card">
       <h2><span class="stepnum">1</span> 제목 고르기</h2>
       <div class="preset-grid" id="titlePresets"></div>
+      <div class="preset-tools">
+        <button type="button" class="tool-btn" id="btnEditPresets">✏️ 예시 편집</button>
+        <button type="button" class="tool-btn" id="btnResetAll">🔄 기본값 되돌리기</button>
+      </div>
+      <p class="preset-hint" id="presetHint">고칠 예시를 눌러 주세요.<br>제목과 내용을 바꾸고 <b>저장</b>을 누르면 이 기기에만 저장돼요.</p>
+      <div class="preset-editor" id="presetEditor">
+        <div class="pe-head" id="peHead">예시 고치기</div>
+        <label class="field-label" for="peTitle">제목</label>
+        <input id="peTitle" class="big-input" type="text" maxlength="30" placeholder="예: 누수 주의" autocomplete="off">
+        <label class="field-label" for="peBody">내용</label>
+        <textarea id="peBody" class="big-textarea" rows="3" placeholder="예: 현재 [복구 작업중] 입니다."></textarea>
+        <p class="input-hint">내용에 <b>[단어]</b>처럼 대괄호로 감싸면 파란 글씨가 돼요.</p>
+        <div class="pe-actions">
+          <button type="button" class="pe-save" id="peSave">✔ 저장</button>
+          <button type="button" class="pe-cancel" id="peCancel">취소</button>
+        </div>
+      </div>
       <label class="field-label" for="titleInput">제목 직접 쓰기</label>
       <input id="titleInput" class="big-input" type="text" maxlength="30" placeholder="예: 엘리베이터 점검" autocomplete="off">
     </section>
@@ -284,16 +316,16 @@ var COLORS = { title: '#e02020', body: '#111111', blue: '#1f4fbf',
                redBorder: '#b91c1c', burgundyBorder: '#7f1d1d' };
 var FONT_STACK = '"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",sans-serif';
 
-/* 파워포인트 원본 양식에서 가져온 프리셋 */
-var PRESETS = [
-  { title: '누수 주의', body: '현재 [복구 작업중] 입니다.\n다소 불편하시더라도 양해바랍니다.' },
+/* 기본 예시 (이 기기에서 고칠 수 있다) */
+var DEFAULT_PRESETS = [
+  { title: '누수 주의',   body: '현재 [복구 작업중] 입니다.\n다소 불편하시더라도 양해바랍니다.' },
+  { title: '낙수 주의',   body: '배관 작업으로 [낙수 주의] 바랍니다.\n통행에 주의해 주세요.' },
   { title: '고장 수리중', body: '현재 [자재 수급중] 입니다.\n다소 불편하시더라도 양해바랍니다.' },
+  { title: '승강기 고장', body: '현재 [승강기 고장] 수리중 입니다.\n계단을 이용해 주시기 바랍니다.' },
+  { title: '청소 중',     body: '[청소 작업중] 입니다.\n미끄럼에 주의하세요.' },
   { title: '고장 사용금지', body: '' },
-  { title: '주차 금지', body: '배관 작업으로\n[이동 주차] 부탁드립니다.' },
-  { title: '주의', body: null },
-  { title: '작업 안내', body: null },
-  { title: '출입 금지', body: null },
-  { title: '청소 중', body: null }
+  { title: '주차 금지',   body: '배관 작업으로\n[이동 주차] 부탁드립니다.' },
+  { title: '출입 금지',   body: '' }
 ];
 var PHRASES = ['배관 누수 작업 예정', '타일 양생 중', '이동 주차 부탁드립니다', '미끄럼 주의', '정화조 청소 작업', '소방 배관 점검'];
 var STORAGE_KEY = 'ddakddak_notice_settings_v1';
@@ -302,6 +334,9 @@ var STORAGE_KEY = 'ddakddak_notice_settings_v1';
 var DEFAULTS = { topLogo: true, bottomLogo: true, topStyle: 'wine', bottomStyle: 'gold', bottomWoori: true, border: 'double', orientation: 'portrait', paper: 'A4' };
 var settings = loadSettings();
 var savedNotices = loadSavedList();
+var presets = loadPresets();
+var editingPresets = false;
+var editingIndex = -1;
 var lastText = loadLastText();
 var titleText  = lastText ? lastText.title    : '누수 주의';
 var bodyText   = lastText ? lastText.body     : '현재 [복구 작업중] 입니다.\n다소 불편하시더라도 양해바랍니다.';
@@ -375,15 +410,67 @@ function wrapPlain(text, size, weight, maxW){
   return out.length ? out : [''];
 }
 
-function fitPlainWrapped(text, maxW, maxH, maxSize, minSize, lh, maxLines, weight){
+/* ===== 제목 맞춤 =====
+   한 덩이 글씨를 '단어 중간에서 끊지 않고' 줄 폭 안에 넣는다.
+   줄이 늘어나면서도 훨씬 커질 때만 두 줄·세 줄을 쓴다. */
+function wordsFitWidth(text, size, weight, maxW){
+  var paras = String(text || '').replace(/\r/g, '').split('\n');
+  for (var p = 0; p < paras.length; p++){
+    var words = paras[p].replace(/^\s+|\s+$/g, '').split(/\s+/);
+    for (var i = 0; i < words.length; i++){
+      if (words[i] && measure(words[i], size, weight) > maxW) return false;
+    }
+  }
+  return true;
+}
+
+function titleAtSize(text, size, maxW, maxLines){
   if (!text || !String(text).trim()) return null;
-  var lo = minSize, hi = Math.ceil(maxSize), best = null;
-  while (lo <= hi){
-    var mid = Math.floor((lo + hi) / 2);
-    var lines = wrapPlain(text, mid, weight, maxW);
-    var fits = lines.length <= maxLines && lines.length * mid * lh <= maxH;
-    if (fits){ best = { size: mid, lines: lines, lineH: mid * lh }; lo = mid + 1; }
-    else hi = mid - 1;
+  if (!wordsFitWidth(text, size, '800', maxW)) return null;
+  var lines = wrapPlain(text, size, '800', maxW);
+  if (lines.length > maxLines) return null;
+  var widths = [], longest = 0;
+  for (var i = 0; i < lines.length; i++){
+    var w = lines[i] ? measure(lines[i], size, '800') : 0;
+    widths.push(w);
+    if (w > longest) longest = w;
+  }
+  if (longest > maxW) return null;
+  return { size: size, lines: lines, widths: widths, lineH: size * 1.06 };
+}
+
+/* 제목은 줄이 둘 이상이면 마지막 줄이 외톨이로 짧게 떨어지지 않아야 한다 */
+function titleLooksClean(widths, maxW){
+  if (widths.length < 2 || !maxW) return true;
+  for (var i = 0; i < widths.length; i++){
+    var r = widths[i] / maxW;
+    if (i < widths.length - 1){ if (r < 0.42) return false; }
+    else if (r < 0.28) return false;
+  }
+  return true;
+}
+
+/* 주어진 높이 안에서 가장 큰 제목 (1줄 우선, 줄이 늘면 22% 이상 커질 때만) */
+function fitTitleBlock(text, maxW, maxH, lineCap){
+  var best = null;
+  for (var n = 1; n <= lineCap; n++){
+    var hi = Math.floor(Math.min(maxH / (n * 1.06), maxW));
+    if (hi < 12) continue;
+    var lo = 12, geo = 0;
+    while (lo <= hi){
+      var mid = (lo + hi) >> 1;
+      if (titleAtSize(text, mid, maxW, n)){ geo = mid; lo = mid + 1; }
+      else hi = mid - 1;
+    }
+    if (!geo) continue;
+    var cand = titleAtSize(text, geo, maxW, n);
+    var guard = 0;
+    while (cand && cand.size > 12 && guard++ < 100 && !titleLooksClean(cand.widths, maxW)){
+      cand = titleAtSize(text, cand.size - 1, maxW, n);
+    }
+    if (!cand) continue;
+    if (best && !(cand.size >= best.size * 1.22)) continue;
+    best = cand;
   }
   return best;
 }
@@ -540,28 +627,18 @@ function wrapRich(paragraphs, size, weight, maxW){
   return out;
 }
 
-function fitRichWrapped(paragraphs, maxW, maxH, maxSize, minSize, lh, maxLines, weight){
-  var hasText = false;
-  for (var i = 0; i < paragraphs.length && !hasText; i++){
+function paragraphsHaveText(paragraphs){
+  for (var i = 0; i < paragraphs.length; i++){
     for (var j = 0; j < paragraphs[i].length; j++){
-      if (paragraphs[i][j].text && paragraphs[i][j].text.trim()){ hasText = true; break; }
+      if (paragraphs[i][j].text && paragraphs[i][j].text.trim()) return true;
     }
   }
-  if (!hasText) return null;
-  var lo = minSize, hi = Math.ceil(maxSize), best = null;
-  while (lo <= hi){
-    var mid = Math.floor((lo + hi) / 2);
-    var lines = wrapRich(paragraphs, mid, weight, maxW);
-    var fits = lines.length <= maxLines && lines.length * mid * lh <= maxH;
-    if (fits){ best = { size: mid, lineH: mid * lh, lines: lines }; lo = mid + 1; }
-    else hi = mid - 1;
-  }
-  return best;
+  return false;
 }
 
-/* 본문 맞춤: 글자 크기를 최대부터 내려가며 '깔끔한 줄바꿈'이 되는 가장 큰 크기를 고른다.
-   깔끔함 = 줄바꿈된 문단의 줄들이 너무 짧게 토막나지 않을 것(사진 속 PPT 양식처럼).
-   아주 긴 글이면 높이에 맞춰 줄여 나간다. */
+/* 본문 맞춤: 주어진 높이에 들어가는 가장 큰 크기(이진 탐색)를 잡고,
+   그 아래에서 '깔끔한 줄바꿈'이 되는 크기까지 조금씩 내린다.
+   깔끔함 = 줄바꿈된 문단의 줄들이 너무 짧게 토막나지 않을 것(사진 속 PPT 양식처럼). */
 function linesLookClean(lines, maxW){
   var i = 0;
   while (i < lines.length){
@@ -580,22 +657,27 @@ function linesLookClean(lines, maxW){
   return true;
 }
 
-function fitBody(paragraphs, maxW, maxH, maxBody, portrait){
-  var hasText = false;
-  for (var i = 0; i < paragraphs.length && !hasText; i++){
-    for (var j = 0; j < paragraphs[i].length; j++){
-      if (paragraphs[i][j].text && paragraphs[i][j].text.trim()){ hasText = true; break; }
-    }
+function fitBody(paragraphs, maxW, maxH, maxBody){
+  if (!paragraphsHaveText(paragraphs) || maxH <= 0) return null;
+  var minSize = 12;
+  var top = Math.floor(Math.min(maxBody, maxH / 1.34));
+  if (top < minSize) return null;
+  var lo = minSize, hi = top, geo = null;
+  while (lo <= hi){
+    var mid = (lo + hi) >> 1;
+    var lines = wrapRich(paragraphs, mid, '700', maxW);
+    if (lines.length * mid * 1.34 <= maxH){ geo = { size: mid, lines: lines }; lo = mid + 1; }
+    else hi = mid - 1;
   }
-  if (!hasText) return null;
-  var minNice = portrait ? 20 : 16;
-  for (var s = Math.floor(maxBody); s >= minNice; s--){
-    var lines = wrapRich(paragraphs, s, '700', maxW);
-    if (lines.length * s * 1.34 <= maxH && linesLookClean(lines, maxW)){
-      return { size: s, lineH: s * 1.34, lines: lines };
-    }
+  if (!geo) return null;
+  var s = geo.size, lines2 = geo.lines, guard = 0;
+  while (guard++ < 100 && s > minSize && !linesLookClean(lines2, maxW)){
+    s--;
+    lines2 = wrapRich(paragraphs, s, '700', maxW);
+    if (lines2.length * s * 1.34 > maxH) break;
   }
-  return fitRichWrapped(paragraphs, maxW, maxH, maxBody, 12, 1.34, 40, '700');
+  if (!linesLookClean(lines2, maxW) || lines2.length * s * 1.34 > maxH){ s = geo.size; lines2 = geo.lines; }
+  return { size: s, lineH: s * 1.34, lines: lines2 };
 }
 
 /* ===== 레이아웃 계산 (미리보기 · 인쇄 · 캔버스 공통) ===== */
@@ -605,7 +687,7 @@ function computeLayout(){
   var H = portrait ? 1123 : 794;
   var pm = portrait ? 42 : 38;
   var box = { x: pm, y: pm, w: W - pm * 2, h: H - pm * 2 };
-  var inset = 28;
+  var inset = 24;
   var cx = box.x + inset, cy = box.y + inset, cw = box.w - inset * 2, ch = box.h - inset * 2;
   var gap = portrait ? 22 : 16;
   var maxLogoH = 120;
@@ -641,24 +723,76 @@ function computeLayout(){
   var mainBottom = textBottom;
   var mainH = Math.max(40, mainBottom - mainTop);
 
-  // 제목: 한 줄이 기본. 두 줄이 훨씬 커질 때만(예: '고장 사용금지') 두 줄
-  var titleMaxW = cw * 0.97;
-  var maxTitle = portrait ? 150 : 112;
-  var title = null;
-  if (titleText && titleText.trim()){
-    var s1 = fitPlainWrapped(titleText, titleMaxW, mainH * 0.66, maxTitle, 30, 1.06, 1, '800');
-    var s2 = fitPlainWrapped(titleText, titleMaxW, mainH * 0.66, maxTitle, 30, 1.06, 2, '800');
-    if (s2 && (!s1 || s2.size > s1.size * 1.25)) title = s2;
-    else if (s1) title = s1;
-    else title = fitPlainWrapped(titleText, titleMaxW, mainH * 0.66, maxTitle, 16, 1.06, 3, '800');
+  /* 글씨는 안쪽 박스의 90%까지 꽉 차게 쓰고, 글이 길어지면 그만큼 자연스럽게 작아진다.
+     미리보기 · 인쇄 · 사진 저장이 모두 이 계산 하나를 같이 쓴다. */
+  var FILL = 0.90;
+  var boxH = mainH * FILL;
+  var textMaxW = cw * 0.99;          // 안쪽 폭을 거의 다 쓴다
+  var gapTB = portrait ? 18 : 14;
+
+  var bodyParas = buildBodyParagraphs(bodyText, emphasisText);
+  var hasTitle = !!(titleText && String(titleText).trim());
+  var hasBody = paragraphsHaveText(bodyParas);
+
+  /* 제목과 본문을 함께 놓는 방법:
+     제목이 차지할 높이를 정해 두고, 남은 자리에 본문을 '들어가는 가장 큰 크기'로 채운다.
+     (본문은 제목의 78%를 넘지 않게 해 제목과 본문의 크기 차이를 지킨다) */
+  function compose(titleCapH){
+    var t = hasTitle ? fitTitleBlock(titleText, textMaxW, titleCapH, 3) : null;
+    var b = null;
+    if (hasBody){
+      var th = t ? t.lines.length * t.lineH : 0;
+      var avail = boxH - th - (t ? gapTB : 0);
+      var maxB = t ? t.size / 1.28 : textMaxW;
+      b = fitBody(bodyParas, textMaxW, avail, maxB);
+    }
+    var tot = (t ? t.lines.length * t.lineH : 0) + (t && b ? gapTB : 0) + (b ? b.lines.length * b.lineH : 0);
+    return { title: t, body: b, total: tot };
   }
 
-  var gapTB = portrait ? 20 : 14;
+  /* 제목·본문 크기 조합 고르기:
+     제목이 차지할 높이를 몇 가지로 바꿔 가며 본문 크기를 재고,
+     본문이 충분히 크면서(최대의 75% 이상) 가장 꽉 차는 조합을 쓴다. */
+  var pick = null;
+  if (hasBody){
+    var cands = [];
+    var capRatios = [0.30, 0.45, 0.60, 0.75];
+    for (var ci = 0; ci < capRatios.length; ci++){
+      var c = compose(boxH * capRatios[ci]);
+      if (c.body) cands.push(c);
+    }
+    if (cands.length){
+      var bestBody = 0;
+      for (var bi = 0; bi < cands.length; bi++) bestBody = Math.max(bestBody, cands[bi].body.size);
+      var ok = [], any = null;
+      for (var oi = 0; oi < cands.length; oi++){
+        var cd = cands[oi];
+        if (!any || cd.total > any.total || (cd.total === any.total && cd.body.size > any.body.size)) any = cd;
+        var titleOk = !cd.title || cd.title.size <= cd.body.size * 5.5;
+        if (cd.body.size >= bestBody * 0.75 && titleOk) ok.push(cd);
+      }
+      if (!ok.length) ok = [any];
+      for (var pi = 0; pi < ok.length; pi++){
+        if (!pick || ok[pi].total > pick.total || (ok[pi].total === pick.total && ok[pi].body.size > pick.body.size)) pick = ok[pi];
+      }
+    } else {
+      pick = compose(boxH * 0.52);
+    }
+  } else {
+    pick = compose(boxH * 0.96);
+  }
+  // 글이 아주 길어 본문이 자리를 못 찾으면 제목을 줄이고, 그래도 안 되면 제목을 빼고 본문만
+  if (hasBody && !pick.body){
+    var narrow = compose(boxH * 0.28);
+    pick = narrow.body ? narrow : { title: null, body: null, total: 0 };
+    if (!pick.body){
+      var allLines = wrapRich(bodyParas, 12, '700', textMaxW);
+      pick = { title: null, body: { size: 12, lineH: 12 * 1.34, lines: allLines }, total: allLines.length * 12 * 1.34 };
+    }
+  }
+  var title = pick.title, body = pick.body;
+
   var titleH = title ? title.lines.length * title.lineH : 0;
-  var bodyAvail = mainH - (title ? titleH + gapTB : 0);
-  var maxBody = portrait ? 96 : 72;
-  var bodyParas = buildBodyParagraphs(bodyText, emphasisText);
-  var body = fitBody(bodyParas, cw * 0.97, Math.max(0, bodyAvail), maxBody, portrait);
   var bodyH = body ? body.lines.length * body.lineH : 0;
 
   var total = titleH + (title && body ? gapTB : 0) + bodyH;
@@ -874,38 +1008,43 @@ function loadSavedList(){
   }
   return out;
 }
+function defaultPresets(){
+  return DEFAULT_PRESETS.map(function(p){ return { title: p.title, body: p.body }; });
+}
+function loadPresets(){
+  var s = readStore();
+  var raw = s.presets;
+  if (raw && raw.length){
+    var out = [];
+    for (var i = 0; i < raw.length && out.length < 12; i++){
+      var x = raw[i];
+      if (x && typeof x === 'object'){
+        out.push({ title: String(x.title || ''), body: String(x.body == null ? '' : x.body) });
+      }
+    }
+    if (out.length) return out;
+  }
+  return defaultPresets();
+}
 function saveSettings(){
   try {
     var data = {};
     Object.keys(DEFAULTS).forEach(function(k){ data[k] = settings[k]; });
     data.last = { title: titleText, body: bodyText, emphasis: emphasisText };
     data.saved = savedNotices.slice(0, 5);
+    data.presets = presets;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch (e){}
 }
 
 /* ===== UI 만들기 ===== */
 function buildUI(){
-  // 제목 프리셋 (누르면 제목 + 내용이 함께 채워짐)
-  var tp = $('titlePresets');
-  PRESETS.forEach(function(p){
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'preset'; b.setAttribute('data-title', p.title);
-    b.textContent = p.title;
-    b.addEventListener('click', function(){
-      titleText = p.title;
-      titleInput.value = p.title;
-      if (p.body !== null){
-        bodyText = p.body;
-        bodyInput.value = p.body;
-        emphasisText = '';
-        emphasisInput.value = '';
-      }
-      syncTitlePresets();
-      render();
-    });
-    tp.appendChild(b);
-  });
+  // 제목 예시 (누르면 제목 + 내용이 함께 채워짐 / 편집 중에는 고치기 화면이 열림)
+  renderPresets();
+  $('btnEditPresets').addEventListener('click', function(){ setEditMode(!editingPresets); });
+  $('btnResetAll').addEventListener('click', resetAll);
+  $('peSave').addEventListener('click', savePresetEditor);
+  $('peCancel').addEventListener('click', function(){ closePresetEditor(); });
 
   // 내용 빠른 문구
   var pc = $('phraseChips');
@@ -996,6 +1135,80 @@ function syncTitlePresets(){
   Array.prototype.forEach.call(document.querySelectorAll('.preset'), function(b){
     b.classList.toggle('active', b.getAttribute('data-title') === titleText.trim());
   });
+}
+
+/* ===== 예시 버튼 그리기 · 편집 ===== */
+function renderPresets(){
+  var tp = $('titlePresets');
+  tp.innerHTML = '';
+  presets.forEach(function(p, idx){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'preset';
+    b.setAttribute('data-title', p.title || '');
+    b.textContent = p.title || ('예시 ' + (idx + 1));
+    b.addEventListener('click', function(){
+      if (editingPresets){ openPresetEditor(idx); return; }
+      titleText = p.title;
+      titleInput.value = p.title;
+      bodyText = p.body || '';
+      bodyInput.value = bodyText;
+      emphasisText = '';
+      emphasisInput.value = '';
+      syncTitlePresets();
+      render();
+    });
+    tp.appendChild(b);
+  });
+  syncTitlePresets();
+}
+
+function setEditMode(on){
+  editingPresets = !!on;
+  $('titlePresets').classList.toggle('editing', editingPresets);
+  $('btnEditPresets').classList.toggle('active', editingPresets);
+  $('btnEditPresets').textContent = editingPresets ? '✔ 편집 끝내기' : '✏️ 예시 편집';
+  $('presetHint').classList.toggle('show', editingPresets);
+  if (!editingPresets) closePresetEditor();
+}
+
+function openPresetEditor(idx){
+  var p = presets[idx];
+  if (!p) return;
+  editingIndex = idx;
+  $('peHead').textContent = '예시 고치기 · ' + (p.title || ('예시 ' + (idx + 1)));
+  $('peTitle').value = p.title || '';
+  $('peBody').value = p.body || '';
+  $('presetEditor').classList.add('show');
+  try { $('presetEditor').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e){}
+}
+
+function closePresetEditor(){
+  editingIndex = -1;
+  $('presetEditor').classList.remove('show');
+}
+
+function savePresetEditor(){
+  if (editingIndex < 0 || !presets[editingIndex]){ closePresetEditor(); return; }
+  var t = $('peTitle').value.replace(/^\s+|\s+$/g, '');
+  var b = $('peBody').value.replace(/^\s+|\s+$/g, '');
+  if (!t && !b){ toast('제목이나 내용을 적어 주세요.'); return; }
+  presets[editingIndex] = { title: t, body: b };
+  saveSettings();
+  renderPresets();
+  closePresetEditor();
+  toast('예시를 저장했어요.');
+}
+
+function resetAll(){
+  if (!window.confirm('예시와 설정을 처음 상태로 되돌릴까요?\n(저장해 둔 내 안내문은 그대로 남아요)')) return;
+  presets = defaultPresets();
+  Object.keys(DEFAULTS).forEach(function(k){ settings[k] = DEFAULTS[k]; });
+  saveSettings();
+  setEditMode(false);
+  renderPresets();
+  syncSettingsUI();
+  render();
+  toast('처음 상태로 되돌렸어요.');
 }
 
 function syncSettingsUI(){
