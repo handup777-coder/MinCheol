@@ -1515,7 +1515,8 @@ function scrollCalIntoView(panel){
     requestAnimationFrame(function(){
       var preview = document.querySelector('.preview-pane');
       var top = 8;
-      if (preview){
+      /* 폰(한 줄 배치)에서는 미리보기가 위에 붙박이로 떠 있어서 그 아래에 달력을 둔다 */
+      if (window.innerWidth <= 980 && preview){
         var cs = window.getComputedStyle(preview);
         if (cs.position === 'sticky' && preview.getBoundingClientRect().height){
           top = Math.max(top, preview.getBoundingClientRect().bottom + 8);
