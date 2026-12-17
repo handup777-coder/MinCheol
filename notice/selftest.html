@@ -310,6 +310,7 @@ button{font-family:inherit}
 .voice-actions{display:grid;grid-template-columns:1.3fr 1fr;gap:10px;margin-top:12px}
 .voice-actions.three{grid-template-columns:1fr 1fr}
 .voice-actions.three .voice-main{grid-column:1 / -1}
+.voice-actions.solo{grid-template-columns:1fr}
 .voice-main,.voice-sub,.voice-third{min-height:70px;border-radius:16px;font-family:inherit;font-size:22px;font-weight:800;cursor:pointer;padding:8px;line-height:1.2}
 .voice-main{border:none;background:#2f6b3a;color:#fff;box-shadow:0 4px 0 #1e4a27}
 .voice-sub{border:3px solid #d8cdb9;background:#f7f2e8;color:#4a4038}
@@ -3189,7 +3190,10 @@ function paintVoice(){
   }
 
   var acts = $('voiceActions');
-  if (acts) acts.classList.toggle('three', !third.hidden);
+  if (acts){
+    acts.classList.toggle('three', !third.hidden);
+    acts.classList.toggle('solo', st === 'title-ask');   /* 긴 버튼 둘은 한 줄에 하나씩 */
+  }
 
   var cueBtn = $('btnVoiceCue');
   if (cueBtn) cueBtn.textContent = (voice.cue === 'beep') ? '🔔 안내: 삑 소리' : '🔊 안내: 말로';
