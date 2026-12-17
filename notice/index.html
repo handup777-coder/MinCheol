@@ -15,7 +15,7 @@
 :root{
   --bg:#f2ece1; --card:#ffffff; --ink:#22201d; --muted:#6b645b;
   --wine:#7a2220; --wine-dark:#5a1817; --gold:#e6c582; --line:#d9d0c1;
-  --red:#b91c1c; --brown:#7f1d1d; --blue:#1f4fbf;
+  --red:#b91c1c; --brown:#7f1d1d; --hl:#d61f1f;
   --font:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -44,7 +44,7 @@ button{font-family:inherit}
 .sub-head small{font-weight:700;color:var(--muted);font-size:16px}
 .field-label{display:block;margin:14px 0 6px;font-size:19px;font-weight:800;color:#4a4038}
 .input-hint{margin:6px 2px 0;font-size:16px;line-height:1.4;color:#6b5f50;font-weight:700}
-.input-hint b{color:var(--blue)}
+.input-hint b{color:var(--hl)}
 
 .preset-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .preset{min-height:70px;font-size:25px;font-weight:800;border-radius:14px;border:3px solid #d8cdb9;background:#fbf8f2;color:var(--ink);cursor:pointer;padding:6px 4px;line-height:1.15}
@@ -69,7 +69,7 @@ button{font-family:inherit}
 
 .big-input,.big-textarea{width:100%;font-family:inherit;font-size:26px;font-weight:700;padding:13px 14px;border-radius:14px;border:3px solid #cfc3ad;background:#fffdf9;color:#1c1a17}
 .big-textarea{min-height:150px;resize:vertical;line-height:1.35}
-.emph-input{border-color:#9db3e0;background:#fbfdff}
+.emph-input{border-color:#e0a9a5;background:#fffafa}
 .big-input:focus,.big-textarea:focus{outline:none;border-color:var(--wine);box-shadow:0 0 0 4px rgba(122,34,32,.18)}
 .big-input::placeholder,.big-textarea::placeholder{color:#a99d8b;font-weight:600}
 
@@ -145,7 +145,9 @@ button{font-family:inherit}
 #bottomWoori{display:none}
 #pTitle{position:absolute;text-align:center;color:#e02020;font-weight:800;white-space:pre}
 #pBody{position:absolute;text-align:center;color:#111111;font-weight:700;white-space:pre}
-#pBody .blue{color:#1f4fbf}
+/* 강조: 글씨는 본문과 같은 검정 굵게 그대로, 아래에 빨간 밑줄만 */
+#pBody .hl{color:inherit;text-decoration:underline #d61f1f;-webkit-text-decoration-color:#d61f1f;text-decoration-color:#d61f1f;
+  text-decoration-thickness:.075em;text-decoration-skip-ink:none;-webkit-text-decoration-skip-ink:none;text-underline-offset:.13em}
 
 /* ===== 날짜 넣기 (오늘 · 내일 · 달력) ===== */
 .date-box{margin-top:16px;padding-top:12px;border-top:2px dashed #e6dccb}
@@ -301,9 +303,9 @@ button{font-family:inherit}
           <button type="button" class="pe-cancel" id="pheCancel">취소</button>
         </div>
       </div>
-      <div class="sub-head">파란 글씨로 강조하기 <small>(선택)</small></div>
-      <input id="emphasisInput" class="big-input emph-input" type="text" placeholder="예: 복구 작업중" autocomplete="off">
-      <p class="input-hint">여러 단어는 쉼표로 구분해요.</p>
+      <div class="sub-head">빨간 밑줄로 강조하기 <small>(선택)</small></div>
+      <input id="emphasisInput" class="big-input emph-input" type="text" placeholder="예: 복구 작업중" aria-label="빨간 밑줄로 강조할 단어" autocomplete="off">
+      <p class="input-hint">글씨는 그대로 두고 <b>빨간 밑줄</b>만 그어져요. 본문에서 [ ] 안에 넣은 단어도 같이 강조되고, 여러 단어는 쉼표로 구분해요.</p>
     </section>
 
     <section class="card shape-card">
@@ -418,8 +420,10 @@ var LOGOS = {
 };
 var LOGO_KEYS = ['gold', 'wine'];
 
-var COLORS = { title: '#e02020', body: '#111111', blue: '#1f4fbf',
+var COLORS = { title: '#e02020', body: '#111111', hl: '#d61f1f',
                redBorder: '#b91c1c', burgundyBorder: '#7f1d1d' };
+/* 빨간 밑줄: 글씨 크기에 비례하는 두께·간격 (미리보기 CSS의 .075em / .13em와 같은 비율) */
+var HL = { thickness: 0.075, offset: 0.13, base: 0.36, minThickness: 1.4 };
 var FONT_STACK = '"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",sans-serif';
 
 /* 기본 예시 (이 기기에서 고칠 수 있다) */
@@ -599,7 +603,7 @@ function fitTitleLines(text, maxW, maxH, lineCap, allowBreak){
   return best;
 }
 
-/* ===== 파란 글씨(강조) 처리: [단어] 대괄호 + 강조 단어 입력 ===== */
+/* ===== 빨간 밑줄 강조 처리: [단어] 대괄호 + 강조 단어 입력 ===== */
 function escapeRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
 function emphasisTokens(text){
@@ -614,10 +618,10 @@ function emphasisTokens(text){
   return out;
 }
 
-function pushRun(runs, text, blue){
+function pushRun(runs, text, hl){
   if (!text) return;
-  if (runs.length && runs[runs.length - 1].blue === blue) runs[runs.length - 1].text += text;
-  else runs.push({ text: text, blue: blue });
+  if (runs.length && runs[runs.length - 1].hl === hl) runs[runs.length - 1].text += text;
+  else runs.push({ text: text, hl: hl });
 }
 
 function buildBodyParagraphs(text, emphasis){
@@ -670,7 +674,7 @@ function runsToTokens(runs){
         toks.push({ space: true });
       } else {
         if (!cur) cur = [];
-        cur.push({ ch: ch, blue: !!runs[r].blue });
+        cur.push({ ch: ch, hl: !!runs[r].hl });
       }
     }
   }
@@ -678,7 +682,7 @@ function runsToTokens(runs){
   return toks;
 }
 
-/* 색이 섞인 본문 줄바꿈: lines = [{ runs:[{text,blue}], width }] */
+/* 색이 섞인 본문 줄바꿈: lines = [{ runs:[{text,hl}], width }] */
 function wrapRich(paragraphs, size, weight, maxW){
   setFont(mctx, size, weight);
   var spaceW = mctx.measureText(' ').width;
@@ -729,23 +733,23 @@ function wrapRich(paragraphs, size, weight, maxW){
   var out = [];
   for (var i = 0; i < rawLines.length; i++){
     var tk = rawLines[i].tokens;
-    var runs = [], width = 0, curBlue = null;
-    var append = function(text, blue){
+    var runs = [], width = 0, curHl = null;
+    var append = function(text, hl){
       if (!text) return;
-      if (runs.length && curBlue === blue) runs[runs.length - 1].text += text;
-      else { runs.push({ text: text, blue: blue }); curBlue = blue; }
+      if (runs.length && curHl === hl) runs[runs.length - 1].text += text;
+      else { runs.push({ text: text, hl: hl }); curHl = hl; }
     };
     for (var j = 0; j < tk.length; j++){
       if (tk[j].space){ append(' ', false); width += spaceW; }
       else {
         for (var k = 0; k < tk[j].chars.length; k++){
           var cc = tk[j].chars[k];
-          append(cc.ch, cc.blue);
+          append(cc.ch, cc.hl);
           width += mctx.measureText(cc.ch).width;
         }
       }
     }
-    if (!runs.length) runs.push({ text: '', blue: false });
+    if (!runs.length) runs.push({ text: '', hl: false });
     out.push({ runs: runs, width: width, para: rawLines[i].p });
   }
   return out;
@@ -987,9 +991,9 @@ function renderRichBlock(el, block){
     for (var j = 0; j < runs.length; j++){
       var r = runs[j];
       if (!r.text){ continue; }
-      if (r.blue){
+      if (r.hl){
         var sp = document.createElement('span');
-        sp.className = 'blue';
+        sp.className = 'hl';
         sp.textContent = r.text;
         d.appendChild(sp);
       } else {
@@ -1662,6 +1666,7 @@ function safeTitle(){
 function pngName(){ return '뚝딱안내문_' + safeTitle() + '.png'; }
 
 function drawToCanvas(scale){
+  var exportScale = scale;   // 밑줄을 기기 픽셀에 맞추는 데 쓴다
   var LL = computeLayout();
   var cv = document.createElement('canvas');
   cv.width = Math.round(LL.W * scale);
@@ -1716,20 +1721,32 @@ function drawToCanvas(scale){
       ctx.fillText(block.lines[i], centerX, cy);
     }
   }
+  /* 강조는 '미리보기·인쇄'와 똑같이: 글씨는 검정 굵게 그대로, 그 아래에 빨간 밑줄만 */
   function drawRich(block, weight){
     if (!block) return;
     setFont(ctx, block.size, weight);
     ctx.textAlign = 'left';
+    var size = block.size;
+    // 굵은 밑줄 두께·간격: 화면(pt)에서 고른 뒤 기기 픽셀에 딱 맞춰 또렷하게
+    var th = Math.max(HL.minThickness, size * HL.thickness);
+    var drop = size * (HL.base + HL.offset);   // 글자 가운데 기준선(cy) -> 밑줄
     for (var i = 0; i < block.lines.length; i++){
       var line = block.lines[i];
-      var cy = block.top + block.lineH * i + block.lineH / 2 + block.size * 0.035;
+      var cy = block.top + block.lineH * i + block.lineH / 2 + size * 0.035;
       var x = centerX - line.width / 2;
       for (var j = 0; j < line.runs.length; j++){
         var r = line.runs[j];
         if (!r.text) continue;
-        ctx.fillStyle = r.blue ? COLORS.blue : COLORS.body;
+        ctx.fillStyle = COLORS.body;              // 강조해도 글씨 색은 본문과 같다
         ctx.fillText(r.text, x, cy);
-        x += ctx.measureText(r.text).width;
+        var w = ctx.measureText(r.text).width;
+        if (r.hl){
+          var uy = Math.round((cy + drop) * exportScale) / exportScale;
+          var uh = Math.max(1 / exportScale, Math.round(th * exportScale) / exportScale);
+          ctx.fillStyle = COLORS.hl;
+          ctx.fillRect(x, uy, w, uh);
+        }
+        x += w;
       }
     }
   }
