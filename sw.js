@@ -1,8 +1,9 @@
 // 민철보드 - 오프라인 지원 서비스 워커
+// v6: 하위 앱(/MinCheol/notice/) 요청은 건드리지 않음 + 캐시 정리는 자기 캐시만
 // v5: 앱 이름을 '민철보드'로 변경, 캐시 이름 갱신
 // v3: HTML(index.html/루트)은 네트워크 우선으로 최신 버전을 먼저 받고, 오프라인일 때만 캐시 사용
 //     manifest/icon 같은 정적 자산은 기존처럼 캐시 우선
-const CACHE_NAME = 'mincheol-board-v5';
+const CACHE_NAME = 'mincheol-board-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -28,7 +29,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        // 같은 도메인의 하위 앱 캐시(ddakddak-notice-*)는 지우지 않는다
+        keys.filter((key) => key.startsWith('mincheol-board-') && key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())
   );
@@ -41,10 +44,12 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   const scopePath = new URL(self.registration.scope).pathname;
+  // 하위 앱(/MinCheol/notice/ 등)은 자기 서비스워커가 처리하도록 그대로 넘긴다
+  if (!url.pathname.startsWith(scopePath)) return;
+  if (url.pathname.startsWith(scopePath + 'notice/')) return;
   const isHTML = req.mode === 'navigate' ||
     url.pathname === scopePath ||
-    url.pathname === scopePath + 'index.html' ||
-    url.pathname.endsWith('/index.html');
+    url.pathname === scopePath + 'index.html';
 
   if (isHTML) {
     // 네트워크 우선: 최신 HTML을 받아 캐시에 넣고, 실패(오프라인)하면 캐시로 대체

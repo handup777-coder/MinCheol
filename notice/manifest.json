@@ -1,0 +1,32 @@
+{
+  "name": "뚝딱 안내문",
+  "short_name": "뚝딱 안내문",
+  "description": "어르신도 한 번에 쓰는 A4 현장 안내문 제작기 (강서 힐스테이트)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f2ece1",
+  "theme_color": "#7a2220",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
