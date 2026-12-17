@@ -1,6 +1,8 @@
 // 뚝딱 안내문 (/MinCheol/notice/) - 오프라인 지원 서비스 워커
 // 범위: self.registration.scope = .../MinCheol/notice/
-const CACHE_NAME = 'ddakddak-notice-v19';
+// v20: manifest에 고유 id(/MinCheol/notice/)를 넣어 민철보드와 별도 앱으로 설치되게 하고,
+//      start_url·scope를 절대 경로로 명시 → 캐시를 새로 받도록 버전 갱신
+const CACHE_NAME = 'ddakddak-notice-v20';
 const ASSETS = [
   './',
   './index.html',

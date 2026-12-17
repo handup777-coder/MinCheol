@@ -1,9 +1,10 @@
 {
+  "id": "/MinCheol/notice/",
   "name": "뚝딱 안내문",
   "short_name": "뚝딱 안내문",
   "description": "어르신도 한 번에 쓰는 A4 현장 안내문 제작기 (강서 힐스테이트)",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/MinCheol/notice/",
+  "scope": "/MinCheol/notice/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#f2ece1",
