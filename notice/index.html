@@ -84,6 +84,18 @@ button{font-family:inherit}
 .paper-portrait{width:34px;height:46px}
 .paper-landscape{width:46px;height:34px}
 
+.save-help{margin:-4px 0 12px;font-size:17px;color:#6b5f50;font-weight:700;line-height:1.4}
+.saved-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.saved-empty{font-size:18px;color:#8a7d6c;font-weight:700;padding:10px 4px}
+.saved-item{display:flex;gap:8px;align-items:stretch}
+.saved-load{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:64px;padding:8px 14px;border-radius:14px;border:3px solid #d8cdb9;background:#fbf8f2;cursor:pointer;font-family:inherit}
+.saved-load:active{transform:scale(.99)}
+.saved-load b{font-size:22px;font-weight:800;color:var(--wine);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.saved-load span{font-size:16px;font-weight:600;color:#5b5145;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.saved-del{flex:none;width:60px;border-radius:14px;border:3px solid #d8cdb9;background:#f7f2e8;color:#8a7d6c;font-size:22px;font-weight:800;cursor:pointer}
+.saved-del:active{transform:scale(.98)}
+.act-preset{background:#e8dcc3;color:#4a3520;box-shadow:0 4px 0 #c9b791}
+
 .actions{display:flex;flex-direction:column}
 .act{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:84px;border-radius:18px;border:none;font-size:27px;font-weight:800;cursor:pointer;margin-bottom:12px;padding:10px}
 .act:last-child{margin-bottom:0}
@@ -208,6 +220,13 @@ button{font-family:inherit}
       <button type="button" class="act act-save" id="btnSave">🖼️ 사진으로 저장</button>
       <button type="button" class="act act-share" id="btnShare">💬 카톡으로 보내기</button>
     </section>
+
+    <section class="card">
+      <h2><span class="stepnum">★</span> 자주 쓰는 안내문 저장</h2>
+      <p class="save-help">이 기기에만 저장돼요. 다른 사람에게는 보이지 않아요.</p>
+      <button type="button" class="act act-preset" id="btnSavePreset">📌 지금 안내문 저장해 두기</button>
+      <div id="savedList" class="saved-list"></div>
+    </section>
   </div>
 </main>
 
@@ -241,9 +260,11 @@ var STORAGE_KEY = 'ddakddak_notice_settings_v1';
 
 var DEFAULTS = { topLogo: true, bottomLogo: false, logoStyle: 'goldCenter', border: 'red', orientation: 'portrait' };
 var settings = loadSettings();
-var titleText = '누수 주의';
-var bodyText = '18일(금) 배관 누수 작업 예정';
-var footerText = '관리사무소';
+var savedNotices = loadSavedList();
+var lastText = loadLastText();
+var titleText = lastText ? lastText.title : '누수 주의';
+var bodyText = lastText ? lastText.body : '18일(금) 배관 누수 작업 예정';
+var footerText = lastText ? lastText.footer : '관리사무소';
 
 /* ===== DOM ===== */
 var $ = function(id){ return document.getElementById(id); };
@@ -455,6 +476,7 @@ function render(){
   page.style.setProperty('--print-w', L.portrait ? '210mm' : '297mm');
   page.style.setProperty('--print-h', L.portrait ? '297mm' : '210mm');
 
+  saveSettings();
   fitPreview();
 }
 
@@ -473,10 +495,12 @@ function fitPreview(){
   page.style.transform = 'scale(' + scale + ')';
 }
 
-/* ===== 설정 저장 ===== */
+/* ===== 이 기기(브라우저)에만 저장 — 사람마다 자기 기기에 따로 저장됨 ===== */
+function readStore(){
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; } catch (e){ return {}; }
+}
 function loadSettings(){
-  var s = {};
-  try { s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; } catch (e){ s = {}; }
+  var s = readStore();
   var out = {};
   Object.keys(DEFAULTS).forEach(function(k){ out[k] = (k in s) ? s[k] : DEFAULTS[k]; });
   if (LOGO_KEYS.indexOf(out.logoStyle) < 0) out.logoStyle = DEFAULTS.logoStyle;
@@ -486,8 +510,29 @@ function loadSettings(){
   out.bottomLogo = !!out.bottomLogo;
   return out;
 }
+function loadLastText(){
+  var s = readStore();
+  if (!s.last || typeof s.last !== 'object') return null;
+  return { title: String(s.last.title || ''), body: String(s.last.body || ''), footer: String(s.last.footer || '') };
+}
+function loadSavedList(){
+  var s = readStore();
+  if (!s.saved || !s.saved.length) return [];
+  var out = [];
+  for (var i = 0; i < s.saved.length && out.length < 5; i++){
+    var x = s.saved[i];
+    if (x && typeof x === 'object') out.push({ title: String(x.title || ''), body: String(x.body || ''), footer: String(x.footer || '') });
+  }
+  return out;
+}
 function saveSettings(){
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e){}
+  try {
+    var data = {};
+    Object.keys(DEFAULTS).forEach(function(k){ data[k] = settings[k]; });
+    data.last = { title: titleText, body: bodyText, footer: footerText };
+    data.saved = savedNotices.slice(0, 5);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (e){}
 }
 
 /* ===== UI 만들기 ===== */
@@ -591,6 +636,7 @@ function buildUI(){
   $('btnPrint').addEventListener('click', function(){ window.print(); });
   $('btnSave').addEventListener('click', function(){ savePng(); });
   $('btnShare').addEventListener('click', function(){ shareKakao(); });
+  $('btnSavePreset').addEventListener('click', savePreset);
 
   if (STANDALONE){
     var ml = $('manifestLink'); if (ml && ml.parentNode) ml.parentNode.removeChild(ml);
@@ -605,9 +651,72 @@ function todayKorean(){
 
 function syncTitlePresets(){
   Array.prototype.forEach.call(document.querySelectorAll('.preset'), function(b){
-    var active = (b.getAttribute('data-title') === titleText.trim()) && !titleInput.value.trim();
-    b.classList.toggle('active', active);
+    b.classList.toggle('active', b.getAttribute('data-title') === titleText.trim());
   });
+}
+
+/* ===== 내 안내문 저장 목록 (최대 5개, 이 기기에만) ===== */
+function renderSavedList(){
+  var box = $('savedList');
+  box.innerHTML = '';
+  if (!savedNotices.length){
+    var emp = document.createElement('div');
+    emp.className = 'saved-empty';
+    emp.textContent = '아직 저장해 둔 안내문이 없어요.';
+    box.appendChild(emp);
+    return;
+  }
+  savedNotices.forEach(function(item, idx){
+    var row = document.createElement('div');
+    row.className = 'saved-item';
+    var load = document.createElement('button');
+    load.type = 'button'; load.className = 'saved-load';
+    var b = document.createElement('b'); b.textContent = item.title || '(제목 없음)';
+    var sp = document.createElement('span');
+    var firstLine = (item.body || '').split('\n')[0] || '내용 없음';
+    sp.textContent = firstLine.length > 26 ? firstLine.slice(0, 26) + '…' : firstLine;
+    load.appendChild(b); load.appendChild(sp);
+    load.addEventListener('click', function(){ loadPreset(idx); });
+    var del = document.createElement('button');
+    del.type = 'button'; del.className = 'saved-del'; del.setAttribute('aria-label', '저장한 안내문 지우기');
+    del.textContent = '✕';
+    del.addEventListener('click', function(){ deletePreset(idx); });
+    row.appendChild(load); row.appendChild(del);
+    box.appendChild(row);
+  });
+}
+
+function savePreset(){
+  var cur = { title: titleText.trim(), body: bodyText.trim(), footer: footerText.trim() };
+  if (!cur.title && !cur.body){ toast('제목이나 내용을 먼저 적어 주세요.'); return; }
+  for (var i = savedNotices.length - 1; i >= 0; i--){
+    var s = savedNotices[i];
+    if (s.title === cur.title && s.body === cur.body && s.footer === cur.footer) savedNotices.splice(i, 1);
+  }
+  savedNotices.unshift(cur);
+  if (savedNotices.length > 5) savedNotices.length = 5;
+  saveSettings();
+  renderSavedList();
+  toast('저장했어요: ' + (cur.title || '안내문'));
+}
+function loadPreset(idx){
+  var s = savedNotices[idx];
+  if (!s) return;
+  titleText = s.title; bodyText = s.body; footerText = s.footer;
+  titleInput.value = titleText; bodyInput.value = bodyText; footerInput.value = footerText;
+  syncTitlePresets();
+  render();
+  toast('불러왔어요: ' + (s.title || '안내문'));
+  try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e){ window.scrollTo(0, 0); }
+}
+function deletePreset(idx){
+  var s = savedNotices[idx];
+  if (!s) return;
+  if (!window.confirm('\'' + (s.title || '안내문') + '\' 저장을 지울까요?')) return;
+  savedNotices.splice(idx, 1);
+  saveSettings();
+  renderSavedList();
+  toast('지웠어요.');
 }
 
 function syncSettingsUI(){
@@ -755,11 +864,12 @@ function shareKakao(){
 function init(){
   buildUI();
   syncSettingsUI();
-  // 처음 열었을 때 예시 문구
-  titleInput.value = '';
+  // 이 기기에 마지막으로 쓰던 안내문을 그대로 불러온다
+  titleInput.value = titleText;
   bodyInput.value = bodyText;
   footerInput.value = footerText;
   syncTitlePresets();
+  renderSavedList();
   render();
   window.addEventListener('resize', fitPreview);
   window.addEventListener('orientationchange', function(){ setTimeout(fitPreview, 200); });
