@@ -425,6 +425,8 @@ function buildBodyParagraphs(text, emphasis){
     addPlain(para.slice(last));
     paragraphs.push(runs);
   }
+  while (paragraphs.length && !paragraphs[0].length) paragraphs.shift();
+  while (paragraphs.length && !paragraphs[paragraphs.length - 1].length) paragraphs.pop();
   return paragraphs;
 }
 
@@ -540,6 +542,29 @@ function fitRichWrapped(paragraphs, maxW, maxH, maxSize, minSize, lh, maxLines, 
   return best;
 }
 
+/* 본문 맞춤: 먼저 '적어 넣은 줄 그대로 한 줄에 들어가는' 크기를 찾고,
+   그게 너무 작으면(긴 글) 높이에 맞춰 줄바꿈하며 줄여 나간다 */
+function fitBody(paragraphs, maxW, maxH, maxBody, portrait){
+  var hasText = false;
+  for (var i = 0; i < paragraphs.length && !hasText; i++){
+    for (var j = 0; j < paragraphs[i].length; j++){
+      if (paragraphs[i][j].text && paragraphs[i][j].text.trim()){ hasText = true; break; }
+    }
+  }
+  if (!hasText) return null;
+  var target = paragraphs.length;
+  var lo = 12, hi = Math.ceil(maxBody), single = null;
+  while (lo <= hi){
+    var mid = Math.floor((lo + hi) / 2);
+    var lines = wrapRich(paragraphs, mid, '700', maxW);
+    var ok = lines.length === target && lines.length * mid * 1.34 <= maxH;
+    if (ok){ single = { size: mid, lineH: mid * 1.34, lines: lines }; lo = mid + 1; }
+    else hi = mid - 1;
+  }
+  if (single && single.size >= (portrait ? 34 : 28)) return single;
+  return fitRichWrapped(paragraphs, maxW, maxH, maxBody, 12, 1.34, 40, '700');
+}
+
 /* ===== 레이아웃 계산 (미리보기 · 인쇄 · 캔버스 공통) ===== */
 function computeLayout(){
   var portrait = settings.orientation === 'portrait';
@@ -582,22 +607,23 @@ function computeLayout(){
   var mainH = Math.max(40, mainBottom - mainTop);
 
   // 제목: 한 줄이 기본. 두 줄이 훨씬 커질 때만(예: '고장 사용금지') 두 줄
+  var titleMaxW = cw * 0.97;
   var maxTitle = portrait ? 150 : 112;
   var title = null;
   if (titleText && titleText.trim()){
-    var s1 = fitPlainWrapped(titleText, cw, mainH * 0.66, maxTitle, 30, 1.06, 1, '800');
-    var s2 = fitPlainWrapped(titleText, cw, mainH * 0.66, maxTitle, 30, 1.06, 2, '800');
+    var s1 = fitPlainWrapped(titleText, titleMaxW, mainH * 0.66, maxTitle, 30, 1.06, 1, '800');
+    var s2 = fitPlainWrapped(titleText, titleMaxW, mainH * 0.66, maxTitle, 30, 1.06, 2, '800');
     if (s2 && (!s1 || s2.size > s1.size * 1.25)) title = s2;
     else if (s1) title = s1;
-    else title = fitPlainWrapped(titleText, cw, mainH * 0.66, maxTitle, 16, 1.06, 3, '800');
+    else title = fitPlainWrapped(titleText, titleMaxW, mainH * 0.66, maxTitle, 16, 1.06, 3, '800');
   }
 
   var gapTB = portrait ? 20 : 14;
   var titleH = title ? title.lines.length * title.lineH : 0;
   var bodyAvail = mainH - (title ? titleH + gapTB : 0);
-  var maxBody = portrait ? 116 : 84;
+  var maxBody = portrait ? 96 : 72;
   var bodyParas = buildBodyParagraphs(bodyText, emphasisText);
-  var body = fitRichWrapped(bodyParas, cw, Math.max(0, bodyAvail), maxBody, 12, 1.34, 40, '700');
+  var body = fitBody(bodyParas, cw * 0.97, Math.max(0, bodyAvail), maxBody, portrait);
   var bodyH = body ? body.lines.length * body.lineH : 0;
 
   var total = titleH + (title && body ? gapTB : 0) + bodyH;
