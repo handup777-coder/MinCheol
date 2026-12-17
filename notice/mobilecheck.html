@@ -9,7 +9,6 @@
   .phone{width:390px;height:844px;padding:0;border:0;background:#fff;flex:none;box-shadow:0 0 0 2px #555}
   .phone iframe{width:390px;height:844px;border:0;display:block}
   .tag{color:#eee;font-size:13px}
-  #dbg{position:fixed;right:8px;top:8px;max-width:420px;color:#9fe;font:12px/1.4 monospace;background:#000a;padding:8px;border-radius:8px;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -17,23 +16,5 @@
     <p class="tag">390 × 844</p>
     <div class="phone"><iframe id="ph" src="./index.html?check=1" title="phone"></iframe></div>
   </div>
-  <div id="dbg"></div>
-  <script>
-    (function(){
-      var dbg = document.getElementById('dbg');
-      function show(where){
-        var v = null;
-        try { v = localStorage.getItem('ddakddak_notice_ui_v1'); } catch (e){ v = 'ERR ' + e; }
-        dbg.textContent = where + ' · ui=' + v + '\n' + dbg.textContent.split('\n').slice(0, 6).join('\n');
-      }
-      show('load');
-      [600, 1500, 3000].forEach(function(ms){ setTimeout(function(){ show('t+' + ms); }, ms); });
-      setInterval(function(){
-        try { localStorage.setItem('__probe', '1'); dbg.setAttribute('data-probe', 'writable'); }
-        catch (e){ dbg.setAttribute('data-probe', 'blocked:' + e.name); }
-        show('poll ' + new Date().toISOString().slice(11, 19));
-      }, 2000);
-    })();
-  </script>
 </body>
 </html>
