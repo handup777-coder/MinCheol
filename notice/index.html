@@ -306,9 +306,10 @@ button{font-family:inherit}
 .quick-toggle{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px;padding:0;border:none;background:none;color:var(--wine);font-family:inherit;font-size:25px;font-weight:800;line-height:1.25;text-align:left;cursor:pointer}
 .quick-toggle .quick-name{display:block;min-width:0}
 .quick-toggle small{display:block;margin-top:3px;font-size:16px;font-weight:700;color:#6b5f50;line-height:1.3}
-.quick-caret{flex:none;margin-left:auto;font-size:20px;color:#8a7d6c;transition:transform .18s}
+.quick-title{display:block}
+.quick-caret{display:inline-block;margin-left:8px;font-size:18px;color:#8a7d6c;vertical-align:2px;transition:transform .18s}
 .quick-toggle[aria-expanded="true"] .quick-caret{transform:rotate(90deg)}
-.quick-optional{margin:8px 0 0;font-size:17px;font-weight:800;color:#7a2220;line-height:1.4}
+.quick-optional{margin:8px 0 0;font-size:17px;font-weight:800;color:#7a2220;line-height:1.4;word-break:keep-all}
 .quick-optional b{color:#5a1817}
 .quick-body{margin-top:12px}
 .quick-body[hidden]{display:none}
@@ -438,8 +439,7 @@ button{font-family:inherit}
     <section class="card quick-card" aria-label="빠른 방법 — 말로 쓰기와 카톡 공지 붙여넣기">
       <div class="quick-head">
         <button type="button" class="quick-toggle" id="btnQuickToggle" aria-expanded="false" aria-controls="quickBody">
-          <span class="stepnum">⚡</span><span class="quick-name">빠른 방법<small>말로 쓰기 · 카톡 붙여넣기</small></span>
-          <span class="quick-caret" aria-hidden="true">▸</span>
+          <span class="stepnum">⚡</span><span class="quick-name"><span class="quick-title">빠른 방법<span class="quick-caret" aria-hidden="true">▸</span></span><small>말로 쓰기 · 카톡 붙여넣기</small></span>
         </button>
         <button type="button" class="help-btn" id="btnQuickHelp" aria-haspopup="dialog" aria-label="이 앱 도움말 보기">?</button>
       </div>
@@ -1586,7 +1586,7 @@ function setPreviewPaper(){
   var paper = settings.paper === 'A3' ? 'A3' : 'A4';
   var portrait = L ? !!L.portrait : settings.orientation === 'portrait';
   var label = paper + ' ' + (portrait ? '세로' : '가로');
-  el.textContent = previewCollapsedNow() ? label : (label + ' 미리보기');
+  el.textContent = label;
 }
 
 function previewCollapsedNow(){ return !!ui.previewCollapsed && window.innerWidth <= 980; }
