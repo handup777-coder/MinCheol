@@ -158,10 +158,10 @@ button{font-family:inherit}
 
 /* ===== 모양·종이 접어두기 ===== */
 .shape-card{padding:0;overflow:hidden}
-.shape-toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:66px;padding:12px 16px;border:none;background:#f7f2e8;color:#4a4038;font-size:20px;font-weight:800;cursor:pointer;text-align:left;font-family:inherit;line-height:1.25}
+.shape-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:66px;padding:12px 16px;border:none;background:#f7f2e8;color:#4a4038;font-size:20px;font-weight:800;cursor:pointer;text-align:left;font-family:inherit;line-height:1.25}
 .shape-toggle:active{background:#efe7d8}
 .shape-toggle small{display:block;font-size:15px;font-weight:700;color:#8a7d6c;margin-top:2px}
-.shape-caret{display:inline-block;font-size:18px;color:#8a7d6c;transition:transform .18s;flex:none}
+.shape-caret{display:inline-block;font-size:18px;color:#8a7d6c;transition:transform .18s;flex:none;margin-left:auto}
 .shape-toggle[aria-expanded="true"] .shape-caret{transform:rotate(90deg)}
 .shape-panel{padding:2px 16px 18px}
 .shape-panel[hidden]{display:none}
@@ -308,8 +308,8 @@ button{font-family:inherit}
 
     <section class="card shape-card">
       <button type="button" class="shape-toggle" id="btnShapeToggle" aria-expanded="false" aria-controls="shapePanel">
-        <span class="shape-caret" aria-hidden="true">▸</span>
         <span>⚙️ 모양·종이 바꾸기<small>안 건드려도 돼요</small></span>
+        <span class="shape-caret" aria-hidden="true">▸</span>
       </button>
       <div class="shape-panel" id="shapePanel" hidden>
       <div class="sub-head">강서 힐스테이트 로고 <small>(상단·하단 따로 켜고 끄기)</small></div>
