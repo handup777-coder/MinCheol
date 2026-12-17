@@ -28,7 +28,11 @@
       }
       show('load');
       [600, 1500, 3000].forEach(function(ms){ setTimeout(function(){ show('t+' + ms); }, ms); });
-      document.addEventListener('click', function(){ setTimeout(function(){ show('after-click'); }, 150); }, true);
+      setInterval(function(){
+        try { localStorage.setItem('__probe', '1'); dbg.setAttribute('data-probe', 'writable'); }
+        catch (e){ dbg.setAttribute('data-probe', 'blocked:' + e.name); }
+        show('poll ' + new Date().toISOString().slice(11, 19));
+      }, 2000);
     })();
   </script>
 </body>
