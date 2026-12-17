@@ -146,12 +146,48 @@ button{font-family:inherit}
 #pBody{position:absolute;text-align:center;color:#111111;font-weight:700;white-space:pre}
 #pBody .blue{color:#1f4fbf}
 
+/* ===== 날짜 넣기 (오늘 · 내일 · 달력) ===== */
+.date-box{margin-top:16px;padding-top:12px;border-top:2px dashed #e6dccb}
+.date-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.date-btn{display:flex;align-items:center;justify-content:center;min-height:62px;font-size:21px;font-weight:800;border-radius:14px;border:3px solid #e2cfa4;background:#fff7e6;color:#5a3a12;cursor:pointer;padding:4px 6px;font-family:inherit;line-height:1.2}
+.date-btn:active{transform:scale(.98)}
+.date-custom{display:flex;align-items:center;gap:10px;margin-top:8px;min-height:64px;padding:4px 12px;border-radius:14px;border:3px solid #e2cfa4;background:#fffdf6;cursor:pointer}
+.date-custom span{font-size:19px;font-weight:800;color:#5a3a12;flex:none;white-space:nowrap}
+.date-custom input[type="date"]{flex:1;min-width:0;min-height:52px;padding:0 2px;border:none;background:transparent;color:#5a3a12;font-family:inherit;font-size:20px;font-weight:800;cursor:pointer}
+
+/* ===== 모양·종이 접어두기 ===== */
+.shape-card{padding:0;overflow:hidden}
+.shape-toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:66px;padding:12px 16px;border:none;background:#f7f2e8;color:#4a4038;font-size:20px;font-weight:800;cursor:pointer;text-align:left;font-family:inherit;line-height:1.25}
+.shape-toggle:active{background:#efe7d8}
+.shape-toggle small{display:block;font-size:15px;font-weight:700;color:#8a7d6c;margin-top:2px}
+.shape-caret{display:inline-block;font-size:18px;color:#8a7d6c;transition:transform .18s;flex:none}
+.shape-toggle[aria-expanded="true"] .shape-caret{transform:rotate(90deg)}
+.shape-panel{padding:2px 16px 18px}
+.shape-panel[hidden]{display:none}
+
+/* ===== 맨 아래 관리 설정 (평소엔 건드리지 않는 버튼 모음) ===== */
+.manage-card{background:#f8f4ec}
+.manage-card h2{font-size:21px;color:#5b5145;margin-bottom:6px}
+.manage-card .save-help{margin-bottom:12px}
+.tool-btn.reset{border-color:#e2c9c6;background:#fff6f5;color:#8a2b26}
+
 @media (max-width:980px){
   .layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"preview" "controls";padding:12px;gap:14px}
-  .preview-pane{position:static}
-  .topbar h1{font-size:27px}
+  /* 미리보기를 화면 위에 붙박이로 — 내용을 고치는 동안에도 바로 위에서 바뀐다 */
+  .preview-pane{position:sticky;top:0;z-index:60;margin:0 -12px;padding:8px 12px 9px;background:var(--bg);box-shadow:0 6px 14px rgba(60,40,20,.14)}
+  .preview-box{padding:6px;border-radius:14px}
+  .preview-label{font-size:15px;padding:0 4px 5px}
+  .preview-label span{font-size:13px}
+  .preview-tip{display:none}
+  .topbar{padding:10px 14px 9px}
+  .topbar h1{font-size:24px}
+  .topbar p{font-size:15px;margin-top:0}
   .card{padding:16px 14px 18px;border-radius:18px}
   .card h2{font-size:23px}
+  .card, .preset-editor, #titlePresets, #phraseChips{scroll-margin-top:36vh}
+  .shape-card{padding:0}
+  .shape-toggle{min-height:62px;padding:10px 14px;font-size:19px}
+  .shape-panel{padding:2px 14px 16px}
 }
 @media (max-width:420px){
   .chip-grid{grid-template-columns:1fr}
@@ -223,10 +259,6 @@ button{font-family:inherit}
     <section class="card">
       <h2><span class="stepnum">1</span> 제목 고르기</h2>
       <div class="preset-grid" id="titlePresets"></div>
-      <div class="preset-tools">
-        <button type="button" class="tool-btn" id="btnEditPresets">✏️ 예시 편집</button>
-        <button type="button" class="tool-btn" id="btnResetAll">🔄 기본값 되돌리기</button>
-      </div>
       <p class="preset-hint" id="presetHint">고칠 예시를 눌러 주세요.<br>제목과 내용을 바꾸고 <b>저장</b>을 누르면 이 기기에만 저장돼요.</p>
       <div class="preset-editor" id="presetEditor">
         <div class="pe-head" id="peHead">예시 고치기</div>
@@ -234,7 +266,6 @@ button{font-family:inherit}
         <input id="peTitle" class="big-input" type="text" placeholder="예: 누수 주의" autocomplete="off">
         <label class="field-label" for="peBody">내용</label>
         <textarea id="peBody" class="big-textarea" rows="3" placeholder="예: 현재 [복구 작업중] 입니다."></textarea>
-        <p class="input-hint">내용에 <b>[단어]</b>처럼 대괄호로 감싸면 파란 글씨가 돼요.</p>
         <div class="pe-actions">
           <button type="button" class="pe-save" id="peSave">✔ 저장</button>
           <button type="button" class="pe-cancel" id="peCancel">취소</button>
@@ -247,10 +278,18 @@ button{font-family:inherit}
     <section class="card">
       <h2><span class="stepnum">2</span> 내용 입력</h2>
       <textarea id="bodyInput" class="big-textarea" rows="4" placeholder="여기에 큰 글씨로 들어갈 내용을 적으세요"></textarea>
-      <div class="chip-grid" id="phraseChips"></div>
-      <div class="preset-tools one">
-        <button type="button" class="tool-btn" id="btnEditPhrases">✏️ 문구 편집</button>
+      <div class="date-box">
+        <div class="sub-head">날짜 넣기 <small>(날짜가 글자로 들어가요)</small></div>
+        <div class="date-row">
+          <button type="button" class="date-btn" id="btnDateToday">📅 오늘</button>
+          <button type="button" class="date-btn" id="btnDateTomorrow">📅 내일</button>
+        </div>
+        <label class="date-custom">
+          <span>📅 다른 날짜</span>
+          <input type="date" id="datePicker" aria-label="다른 날짜 골라 넣기" autocomplete="off">
+        </label>
       </div>
+      <div class="chip-grid" id="phraseChips"></div>
       <p class="preset-hint" id="phraseHint">고칠 문구를 눌러 주세요.<br>문구를 바꾸고 <b>저장</b>을 누르면 이 기기에만 저장돼요.</p>
       <div class="preset-editor" id="phraseEditor">
         <div class="pe-head" id="pheHead">문구 고치기</div>
@@ -263,11 +302,15 @@ button{font-family:inherit}
       </div>
       <div class="sub-head">파란 글씨로 강조하기 <small>(선택)</small></div>
       <input id="emphasisInput" class="big-input emph-input" type="text" placeholder="예: 복구 작업중" autocomplete="off">
-      <p class="input-hint">내용에 <b>[단어]</b>처럼 대괄호로 감싸도 파란 글씨가 돼요. 여러 단어는 쉼표로 구분해요.</p>
+      <p class="input-hint">여러 단어는 쉼표로 구분해요.</p>
     </section>
 
-    <section class="card">
-      <h2><span class="stepnum">3</span> 로고 · 테두리 · 종이</h2>
+    <section class="card shape-card">
+      <button type="button" class="shape-toggle" id="btnShapeToggle" aria-expanded="false" aria-controls="shapePanel">
+        <span class="shape-caret" aria-hidden="true">▸</span>
+        <span>⚙️ 모양·종이 바꾸기<small>안 건드려도 돼요</small></span>
+      </button>
+      <div class="shape-panel" id="shapePanel" hidden>
       <div class="sub-head">강서 힐스테이트 로고 <small>(상단·하단 따로 켜고 끄기)</small></div>
 
       <div class="banner-block" id="topBlock">
@@ -308,10 +351,11 @@ button{font-family:inherit}
         <button type="button" class="border-btn" data-orient="portrait"><span class="paper-sample paper-portrait"></span><span>세로</span></button>
         <button type="button" class="border-btn" data-orient="landscape"><span class="paper-sample paper-landscape"></span><span>가로</span></button>
       </div>
+      </div>
     </section>
 
     <section class="card actions">
-      <h2><span class="stepnum">4</span> 완성! 출력하기</h2>
+      <h2><span class="stepnum">3</span> 완성! 출력하기</h2>
       <button type="button" class="act act-print" id="btnPrint">🖨️ 바로 인쇄 (A4)</button>
       <button type="button" class="act act-save" id="btnSave">🖼️ 사진으로 저장</button>
       <button type="button" class="act act-share" id="btnShare">💬 카톡으로 보내기</button>
@@ -322,6 +366,18 @@ button{font-family:inherit}
       <p class="save-help">이 기기에만 저장돼요. 다른 사람에게는 보이지 않아요.</p>
       <button type="button" class="act act-preset" id="btnSavePreset">📌 지금 안내문 저장해 두기</button>
       <div id="savedList" class="saved-list"></div>
+    </section>
+
+    <section class="card manage-card">
+      <h2>🔧 관리 설정</h2>
+      <p class="save-help">예시·문구를 고치거나 처음 상태로 되돌릴 때만 써요.<br>평소에는 안 눌러도 돼요.</p>
+      <div class="preset-tools">
+        <button type="button" class="tool-btn" id="btnEditPresets">✏️ 예시 편집</button>
+        <button type="button" class="tool-btn" id="btnEditPhrases">✏️ 문구 편집</button>
+      </div>
+      <div class="preset-tools one" style="margin-top:10px">
+        <button type="button" class="tool-btn reset" id="btnResetAll">🔄 기본값 되돌리기</button>
+      </div>
     </section>
   </div>
 </main>
@@ -403,6 +459,7 @@ var topBanner = $('topBanner'), bottomBanner = $('bottomBanner');
 var pTitle = $('pTitle'), pBody = $('pBody');
 var titleInput = $('titleInput'), bodyInput = $('bodyInput'), emphasisInput = $('emphasisInput');
 var toastTimer = null;
+var caretPos = null;   /* 본문에서 마지막으로 둔 커서 자리 — 날짜는 그 자리에 들어간다 */
 
 /* ===== 이미지 미리 로드 ===== */
 var LOGO_IMGS = {};
@@ -1028,8 +1085,17 @@ function fitPreview(){
   var stage = $('previewStage');
   var availW = stage.clientWidth;
   if (availW < 50) return;
-  var wide = window.innerWidth > 980;
-  var maxH = wide ? Math.max(360, window.innerHeight - 190) : Math.max(240, window.innerHeight * 0.52);
+  var narrow = window.innerWidth <= 980;
+  var vh = (window.visualViewport && window.visualViewport.height)
+    ? window.visualViewport.height : window.innerHeight;
+  var maxH;
+  if (narrow){
+    /* 휴대폰: 위에 붙박이인 미리보기 — 화면 위 1/3 안쪽만 쓴다.
+       키보드가 올라오면 보이는 높이(vh)가 줄어 미리보기도 함께 작아진다. */
+    maxH = Math.max(96, Math.min(vh * 0.29, 260));
+  } else {
+    maxH = Math.max(360, window.innerHeight - 190);
+  }
   var cssW = Math.min(availW, (maxH * L.W) / L.H);
   var scale = cssW / L.W;
   scaler.style.width = Math.round(cssW) + 'px';
@@ -1207,11 +1273,34 @@ function buildUI(){
   });
   bodyInput.addEventListener('input', function(){
     bodyText = bodyInput.value;
+    trackCaret();
     render();
   });
   emphasisInput.addEventListener('input', function(){
     emphasisText = emphasisInput.value;
     render();
+  });
+
+  /* 본문 커서 자리 기억 (날짜를 커서 자리에 넣기 위해) */
+  ['click', 'keyup', 'select', 'focus', 'blur', 'touchend'].forEach(function(ev){
+    bodyInput.addEventListener(ev, trackCaret);
+  });
+
+  /* 날짜 넣기 — 오늘 / 내일 / 달력에서 고르기 (저절로 들어가는 날짜는 없다) */
+  $('btnDateToday').addEventListener('click', function(){ insertDateText(koreanDate(new Date())); });
+  $('btnDateTomorrow').addEventListener('click', function(){
+    var d = new Date();
+    d.setDate(d.getDate() + 1);
+    insertDateText(koreanDate(d));
+  });
+  $('datePicker').addEventListener('change', onDatePicked);
+
+  /* 모양·종이 접기 (처음엔 접힌 채로 — 1·2·3단계만 보이게) */
+  var shapeToggle = $('btnShapeToggle'), shapePanel = $('shapePanel');
+  shapeToggle.addEventListener('click', function(){
+    var open = shapePanel.hidden;
+    shapePanel.hidden = !open;
+    shapeToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
 
   // 출력 버튼
@@ -1231,6 +1320,43 @@ function syncTitlePresets(){
   });
 }
 
+/* ===== 날짜 넣기 (오늘 · 내일 · 달력) ===== */
+var lastPickedDate = '';
+
+function koreanDate(d){
+  var wd = ['일', '월', '화', '수', '목', '금', '토'];
+  return (d.getMonth() + 1) + '월 ' + d.getDate() + '일(' + wd[d.getDay()] + ')';
+}
+
+function trackCaret(){
+  var s = bodyInput.selectionStart;
+  if (typeof s === 'number' && s >= 0 && s <= bodyInput.value.length) caretPos = s;
+}
+
+function insertDateText(txt){
+  var val = bodyInput.value;
+  var pos = (caretPos === null || caretPos < 0 || caretPos > val.length) ? val.length : caretPos;
+  var before = val.slice(0, pos), after = val.slice(pos);
+  var add = txt;
+  /* 본문 끝에 붙일 때는 줄을 바꿔 넣어 앞 글자와 섞이지 않게 한다 */
+  if (pos === val.length && before && before.charAt(before.length - 1) !== '\n') add = '\n' + txt;
+  bodyInput.value = before + add + after;
+  bodyText = bodyInput.value;
+  caretPos = (before + add).length;
+  try { bodyInput.setSelectionRange(caretPos, caretPos); } catch (e){}
+  render();
+  toast(txt + ' 넣었어요.');
+}
+
+function onDatePicked(){
+  var v = this.value;
+  if (!v || v === lastPickedDate) return;
+  lastPickedDate = v;
+  var p = v.split('-');
+  var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  if (!isNaN(d.getTime())) insertDateText(koreanDate(d));
+}
+
 /* ===== 예시 버튼 그리기 · 편집 ===== */
 function renderPresets(){
   var tp = $('titlePresets');
@@ -1246,6 +1372,7 @@ function renderPresets(){
       titleInput.value = p.title;
       bodyText = p.body || '';
       bodyInput.value = bodyText;
+      caretPos = bodyInput.value.length;
       emphasisText = '';
       emphasisInput.value = '';
       syncTitlePresets();
@@ -1270,6 +1397,7 @@ function renderPhrases(){
       var cur = bodyInput.value.replace(/\s+$/, '');
       bodyInput.value = cur ? (cur + '\n' + phrase) : phrase;
       bodyText = bodyInput.value;
+      caretPos = bodyInput.value.length;
       render();
     });
     pc.appendChild(b);
@@ -1283,6 +1411,14 @@ function setPhraseEditMode(on){
   $('phraseHint').classList.toggle('show', editingPhrases);
   if (!editingPhrases) closePhraseEditor();
   renderPhrases();
+  if (editingPhrases) revealForEdit($('phraseChips'), '고칠 문구를 위에서 눌러 주세요.');
+}
+
+/* 편집을 시작하면 고칠 곳으로 화면을 옮겨 준다 (버튼이 맨 아래에 있어서) */
+function revealForEdit(el, msg){
+  if (msg) toast(msg);
+  try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  catch (e){ try { el.scrollIntoView(); } catch (e2){} }
 }
 
 function openPhraseEditor(idx){
@@ -1318,6 +1454,7 @@ function setEditMode(on){
   $('btnEditPresets').textContent = editingPresets ? '✔ 편집 끝내기' : '✏️ 예시 편집';
   $('presetHint').classList.toggle('show', editingPresets);
   if (!editingPresets) closePresetEditor();
+  if (editingPresets) revealForEdit($('titlePresets'), '고칠 예시를 위에서 눌러 주세요.');
 }
 
 function openPresetEditor(idx){
@@ -1446,6 +1583,7 @@ function loadPreset(idx){
   if (!s) return;
   titleText = s.title; bodyText = s.body; emphasisText = s.emphasis || '';
   titleInput.value = titleText; bodyInput.value = bodyText; emphasisInput.value = emphasisText;
+  caretPos = bodyInput.value.length;
   syncTitlePresets();
   render();
   toast('불러왔어요: ' + (s.title || '안내문'));
@@ -1661,11 +1799,15 @@ function init(){
   // 이 기기에 마지막으로 쓰던 안내문을 그대로 불러온다
   titleInput.value = titleText;
   bodyInput.value = bodyText;
+  caretPos = bodyInput.value.length;
   emphasisInput.value = emphasisText;
   syncTitlePresets();
   renderSavedList();
   render();
   window.addEventListener('resize', fitPreview);
+  if (window.visualViewport){
+    window.visualViewport.addEventListener('resize', fitPreview);
+  }
   window.addEventListener('orientationchange', function(){ setTimeout(fitPreview, 200); });
   if (window.ResizeObserver){
     try { new ResizeObserver(function(){ fitPreview(); }).observe($('previewStage')); } catch (e){}
