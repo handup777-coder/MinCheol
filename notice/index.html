@@ -788,9 +788,15 @@ function buildBodyParagraphs(text, emphasis){
 /* ===== 본문 말을 눌러 밑줄 켜기/끄기 =====
    본문 글이 기준이다. [ ]로 묶으면 밑줄, 풀면 밑줄이 사라진다.
    이웃한 말을 둘 다 켜면 [복구] [작업중] -> [복구 작업중] 으로 한 덩이로 합친다. */
+/* 말 앞뒤에 붙은 문장부호만 떼어 낸다 (괄호·따옴표 안쪽 글자는 그대로: 19일(토)) */
+var EDGE_PUNCT = '.,!?~…·:;"\'’”’。、';
 function stripWordPunct(w){
-  return String(w).replace(new RegExp('^[^' + WORDCH + ']+|[^' + WORDCH + ']+$', 'g'), '');
+  var s = String(w), i = 0, j = s.length;
+  while (i < j && EDGE_PUNCT.indexOf(s.charAt(i)) >= 0) i++;
+  while (j > i && EDGE_PUNCT.indexOf(s.charAt(j - 1)) >= 0) j--;
+  return s.slice(i, j);
 }
+function hasWordChar(w){ return new RegExp('[' + WORDCH + ']').test(w); }
 
 /* 본문에서 밑줄 그을 수 있는 말 — 띄어쓰기로 나누고, 기호만 있는 토막은 뺀다 */
 function bodyWordList(){
@@ -799,7 +805,7 @@ function bodyWordList(){
   var out = [], seen = {};
   for (var i = 0; i < parts.length; i++){
     var w = stripWordPunct(parts[i]);
-    if (!w || seen[w]) continue;
+    if (!w || !hasWordChar(w) || seen[w]) continue;
     seen[w] = true;
     out.push(w);
   }
