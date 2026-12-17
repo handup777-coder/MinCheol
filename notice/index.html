@@ -443,9 +443,9 @@ function baselineDrop(size, weight){
     c.fillText('가', 3, cy0);
     var data = c.getImageData(0, 0, w, h).data;
     var bottom = -1;
-    for (var y = 0; y < h && bottom < 0; y++){
+    for (var y = 0; y < h; y++){                 // 글자가 있는 '마지막 줄'까지 훑는다
       for (var x = 0; x < w; x++){
-        if (data[(y * w + x) * 4 + 3] > 128){ bottom = y; break; }
+        if (data[(y * w + x) * 4 + 3] > 16){ bottom = y; break; }
       }
     }
     if (bottom > 0) drop = (bottom + 1) - cy0;
