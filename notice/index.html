@@ -271,6 +271,17 @@ button{font-family:inherit}
 .confirm-no{border:3px solid #d8cdb9;background:#f7f2e8;color:#4a4038}
 .confirm-yes:active,.confirm-no:active{transform:scale(.99)}
 
+/* ===== 🕒 최근 만든 안내문 (인쇄·저장·카톡 때 저절로 쌓임) ===== */
+.recent-tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.recent-tools[hidden]{display:none}
+.recent-more,.recent-clear{min-height:56px;border-radius:14px;font-family:inherit;font-size:18px;font-weight:800;cursor:pointer;padding:6px 8px;line-height:1.2}
+.recent-more{border:3px solid #e2cfa4;background:#fff7e6;color:#5a3a12}
+.recent-clear{border:3px solid #e2c9c6;background:#fff6f5;color:#8a2b26}
+.recent-more:active,.recent-clear:active{transform:scale(.98)}
+.recent-more[hidden]{display:none}
+.saved-load .recent-when{font-size:15px;font-weight:800;color:#8a7d6c}
+.recent-tools.one{grid-template-columns:1fr}
+
 /* ===== 맨 위: 말로 한 번에 쓰기 · 카톡 공지 붙여넣기 (타이핑 없이) ===== */
 .quick-card{background:#fff8ec;border-color:#e8d3a8}
 .quick-card h2{margin-bottom:6px}
@@ -515,6 +526,16 @@ button{font-family:inherit}
       <p class="save-help">이 기기에만 저장돼요. 다른 사람에게는 보이지 않아요.</p>
       <button type="button" class="act act-preset" id="btnSavePreset">📌 지금 안내문 저장해 두기</button>
       <div id="savedList" class="saved-list"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="stepnum">🕒</span> 최근 만든 안내문</h2>
+      <p class="save-help">인쇄·사진 저장·카톡 보내기를 할 때마다 저절로 쌓여요.<br>누르면 그때 안내문이 그대로 다시 나와요.</p>
+      <div id="recentList" class="saved-list"></div>
+      <div class="recent-tools" id="recentTools" hidden>
+        <button type="button" class="recent-more" id="btnRecentMore">▾ 더 보기</button>
+        <button type="button" class="recent-clear" id="btnRecentClear">🧹 기록 비우기</button>
+      </div>
     </section>
 
     <section class="card manage-card">
@@ -1667,10 +1688,12 @@ function buildUI(){
   });
 
   // 출력 버튼
-  $('btnPrint').addEventListener('click', function(){ window.print(); });
+  $('btnPrint').addEventListener('click', function(){ recordRecent(); window.print(); });
   $('btnSave').addEventListener('click', function(){ savePng(); });
   $('btnShare').addEventListener('click', function(){ shareKakao(); });
   $('btnSavePreset').addEventListener('click', savePreset);
+  $('btnRecentMore').addEventListener('click', toggleRecentMore);
+  $('btnRecentClear').addEventListener('click', clearRecent);
 
   /* 말로 한 번에 쓰기 · 카톡 공지 붙여넣기 */
   $('btnVoice').addEventListener('click', function(){
@@ -2224,6 +2247,167 @@ function deletePreset(idx){
 /* ===== 큰 확인 창 =====
    카톡 같은 인앱 브라우저는 window.confirm()을 막는 경우가 많아
    화면 안에 큰 확인 창을 직접 그려서 묻는다. */
+/* ===== 🕒 최근 만든 안내문 (인쇄·사진 저장·카톡 보내기 할 때 저절로 기록) =====
+   이 기기에만 남는다. 최근 10개까지, 같은 안내문은 하나만. */
+var HISTORY_KEY = 'ddakddak_notice_history_v1';
+var HISTORY_MAX = 10;
+var HISTORY_SHOW = 5;
+var recentNotices = loadRecent();
+var recentExpanded = false;
+
+function snapshotSettings(){
+  return { paper: settings.paper, orientation: settings.orientation, border: settings.border,
+           topLogo: settings.topLogo, bottomLogo: settings.bottomLogo, bottomWoori: settings.bottomWoori,
+           topStyle: settings.topStyle, bottomStyle: settings.bottomStyle };
+}
+
+function sanitizeSnapshot(s){
+  var o = {};
+  if (!s || typeof s !== 'object') return o;
+  if (s.paper === 'A4' || s.paper === 'A3') o.paper = s.paper;
+  if (s.orientation === 'portrait' || s.orientation === 'landscape') o.orientation = s.orientation;
+  if (s.border === 'double' || s.border === 'red') o.border = s.border;
+  if (LOGO_KEYS.indexOf(s.topStyle) >= 0) o.topStyle = s.topStyle;
+  if (LOGO_KEYS.indexOf(s.bottomStyle) >= 0) o.bottomStyle = s.bottomStyle;
+  o.topLogo = !!s.topLogo;
+  o.bottomLogo = !!s.bottomLogo;
+  o.bottomWoori = !!s.bottomWoori;
+  return o;
+}
+
+function loadRecent(){
+  try {
+    var raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    if (!raw || !raw.length) return [];
+    var out = [];
+    for (var i = 0; i < raw.length && out.length < HISTORY_MAX; i++){
+      var x = raw[i];
+      if (!x || typeof x !== 'object') continue;
+      out.push({ title: String(x.title || ''), body: String(x.body || ''),
+                 ts: Number(x.ts) || 0, settings: sanitizeSnapshot(x.settings) });
+    }
+    return out;
+  } catch (e){ return []; }
+}
+
+function saveRecent(){
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(recentNotices)); } catch (e){}
+}
+
+function recentTime(ts){
+  if (!ts) return '';
+  var d = new Date(ts);
+  var p2 = function(n){ return n < 10 ? '0' + n : '' + n; };
+  return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+}
+
+function recentFirstLine(body){
+  var lines = String(body || '').replace(/\[/g, '').replace(/\]/g, '').split('\n');
+  for (var i = 0; i < lines.length; i++){
+    var t = lines[i].replace(/^\s+|\s+$/g, '');
+    if (t) return t;
+  }
+  return '';
+}
+
+/* 같은 안내문인지 (제목 + 내용 + 설정) */
+function recentKey(x){
+  return [String(x.title || ''), String(x.body || ''), JSON.stringify(sanitizeSnapshot(x.settings))].join('\u0001');
+}
+
+function recordRecent(){
+  var t = String(titleText || '').replace(/^\s+|\s+$/g, '');
+  var b = String(bodyText || '');
+  if (!t && !b.replace(/[\s\[\]]/g, '')) return;      /* 빈 안내문은 남기지 않는다 */
+  var snap = { title: t, body: b, ts: Date.now(), settings: snapshotSettings() };
+  var key = recentKey(snap);
+  for (var i = recentNotices.length - 1; i >= 0; i--){
+    if (recentKey(recentNotices[i]) === key) recentNotices.splice(i, 1);   /* 같은 것은 하나만 */
+  }
+  recentNotices.unshift(snap);
+  if (recentNotices.length > HISTORY_MAX) recentNotices = recentNotices.slice(0, HISTORY_MAX);
+  saveRecent();
+  renderRecent();
+}
+
+function renderRecent(){
+  var box = $('recentList'), tools = $('recentTools'), more = $('btnRecentMore');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!recentNotices.length){
+    var emp = document.createElement('div');
+    emp.className = 'saved-empty';
+    emp.textContent = '아직 없어요. 인쇄·저장·카톡 보내기를 하면 여기에 쌓여요.';
+    box.appendChild(emp);
+    if (tools) tools.hidden = true;
+    return;
+  }
+  if (tools) tools.hidden = false;
+  if (more) more.hidden = recentNotices.length <= HISTORY_SHOW;
+
+  var show = recentExpanded ? recentNotices : recentNotices.slice(0, HISTORY_SHOW);
+  show.forEach(function(item){
+    var idx = recentNotices.indexOf(item);
+    var row = document.createElement('div');
+    row.className = 'saved-item';
+    var load = document.createElement('button');
+    load.type = 'button';
+    load.className = 'saved-load';
+    var b = document.createElement('b');
+    b.textContent = item.title || '(제목 없음)';
+    var sp = document.createElement('span');
+    var line = recentFirstLine(item.body);
+    sp.textContent = (line ? line + ' · ' : '') + recentTime(item.ts);
+    load.appendChild(b);
+    load.appendChild(sp);
+    load.addEventListener('click', function(){ restoreRecent(idx); });
+    row.appendChild(load);
+    box.appendChild(row);
+  });
+}
+
+function restoreRecent(idx){
+  var x = recentNotices[idx];
+  if (!x) return;
+  titleText = x.title || '';
+  titleInput.value = titleText;
+  bodyText = x.body || '';
+  bodyInput.value = bodyText;
+  caretPos = bodyText.length;
+  caretEnd = caretPos;
+  emphasisText = '';
+  var st = sanitizeSnapshot(x.settings);
+  Object.keys(st).forEach(function(k){ settings[k] = st[k]; });
+  syncSettingsUI();
+  syncTitlePresets();
+  render();
+  toast('최근 안내문을 불러왔어요 · ' + (x.title || '내용만'));
+}
+
+function clearRecent(){
+  askConfirm({
+    icon: '🧹',
+    title: '최근 만든 안내문을 지울까요?',
+    message: '이 기기에 쌓인 기록이 모두 지워져요.\n지금 화면에 있는 안내문은 그대로 남아요.',
+    yes: '네, 지울게요',
+    no: '취소'
+  }).then(function(ok){
+    if (!ok) return;
+    recentNotices = [];
+    recentExpanded = false;
+    saveRecent();
+    renderRecent();
+    toast('최근 기록을 비웠어요.');
+  });
+}
+
+function toggleRecentMore(){
+  recentExpanded = !recentExpanded;
+  var more = $('btnRecentMore');
+  if (more) more.textContent = recentExpanded ? '▴ 접기' : '▾ 더 보기';
+  renderRecent();
+}
+
 var confirmResolve = null;
 
 function askConfirm(opt){
@@ -2399,6 +2583,7 @@ function downloadBlob(blob, filename){
 }
 
 function savePng(){
+  recordRecent();
   makePngBlob().then(function(blob){
     downloadBlob(blob, pngName());
     toast('사진으로 저장했어요: ' + pngName());
@@ -2408,6 +2593,7 @@ function savePng(){
 }
 
 function shareKakao(){
+  recordRecent();
   makePngBlob().then(function(blob){
     var filename = pngName();
     var file = new File([blob], filename, { type: 'image/png' });
@@ -2673,7 +2859,8 @@ function paintVoice(){
   dot.style.display = on ? 'inline-block' : 'none';
   if (on) st.textContent = '듣고 있어요… 제목과 내용을 말씀해 주세요';
   else if (voice.state === 'done') st.textContent = '안내문을 만들었어요!';
-  else st.textContent = voice.note || '말로 안내문 만들기';
+  else if (voice.state === 'failed') st.textContent = '음성 인식을 쓸 수 없어요';
+  else st.textContent = '말로 안내문 만들기';
 
   if (on){
     tip.textContent = '다 말씀하셨으면 ‘✅ 다 됐어요’를 누르세요. 잠깐 쉬어도 계속 받아 적어요.';
@@ -2817,7 +3004,7 @@ function closeVoice(){
 
 function onVoiceMain(){
   if (voice.state === 'listening'){ stopVoice(); return; }
-  if (voice.state === 'done'){ window.print(); return; }
+  if (voice.state === 'done'){ recordRecent(); window.print(); return; }
   startVoice();
 }
 
@@ -2888,7 +3075,7 @@ function init(){
   caretEnd = caretPos;
   absorbEmphasis();
   bodyInput.value = bodyText;
-  syncTitlePresets();  renderSavedList();
+  syncTitlePresets();  renderSavedList();  renderRecent();
   render();
   window.addEventListener('resize', fitPreview);
   if (window.visualViewport){
