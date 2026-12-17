@@ -423,7 +423,36 @@ var LOGO_KEYS = ['gold', 'wine'];
 var COLORS = { title: '#e02020', body: '#111111', hl: '#d61f1f',
                redBorder: '#b91c1c', burgundyBorder: '#7f1d1d' };
 /* 빨간 밑줄: 글씨 크기에 비례하는 두께·간격 (미리보기 CSS의 .075em / .13em와 같은 비율) */
-var HL = { thickness: 0.075, offset: 0.13, base: 0.36, minThickness: 1.4 };
+var HL = { thickness: 0.075, offset: 0.13, base: 0.436, minThickness: 1.4 };
+
+/* 캔버스 글자는 '가운데 기준선(middle)'으로 놓이므로, 실제 글자 바닥(기준선)이
+   얼마나 아래인지 그 기기·글꼴에서 직접 재어 둔다. (미리보기의 밑줄과 같은 자리에 오도록) */
+var baseDropCache = {};
+function baselineDrop(size, weight){
+  var key = weight + '|' + size;
+  if (baseDropCache[key] != null) return baseDropCache[key];
+  var drop = size * HL.base;
+  try {
+    var w = Math.ceil(size * 2) + 6, h = Math.ceil(size * 3) + 6;
+    var cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    var c = cv.getContext('2d', { willReadFrequently: true });
+    c.font = weight + ' ' + size + 'px ' + FONT_STACK;
+    c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillStyle = '#000';
+    var cy0 = Math.round(h / 2);
+    c.fillText('가', 3, cy0);
+    var data = c.getImageData(0, 0, w, h).data;
+    var bottom = -1;
+    for (var y = 0; y < h && bottom < 0; y++){
+      for (var x = 0; x < w; x++){
+        if (data[(y * w + x) * 4 + 3] > 128){ bottom = y; break; }
+      }
+    }
+    if (bottom > 0) drop = (bottom + 1) - cy0;
+  } catch (e){ /* 잰 값이 없으면 글꼴 평균값을 쓴다 */ }
+  baseDropCache[key] = drop;
+  return drop;
+}
 var FONT_STACK = '"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",sans-serif';
 
 /* 기본 예시 (이 기기에서 고칠 수 있다) */
@@ -1729,7 +1758,7 @@ function drawToCanvas(scale){
     var size = block.size;
     // 굵은 밑줄 두께·간격: 화면(pt)에서 고른 뒤 기기 픽셀에 딱 맞춰 또렷하게
     var th = Math.max(HL.minThickness, size * HL.thickness);
-    var drop = size * (HL.base + HL.offset);   // 글자 가운데 기준선(cy) -> 밑줄
+    var drop = baselineDrop(size, weight) + size * HL.offset;   // 글자 가운데 기준선(cy) -> 밑줄
     for (var i = 0; i < block.lines.length; i++){
       var line = block.lines[i];
       var cy = block.top + block.lineH * i + block.lineH / 2 + size * 0.035;
