@@ -48,6 +48,10 @@ button{font-family:inherit}
 
 .preset-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .preset{min-height:70px;font-size:25px;font-weight:800;border-radius:14px;border:3px solid #d8cdb9;background:#fbf8f2;color:var(--ink);cursor:pointer;padding:6px 4px;line-height:1.15}
+.preset,.chip,.word-chip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+/* 0.5초 길게 누르면 바로 고치기 — 누르고 있는 동안 살짝 눌린 표시 */
+.preset.pressing,.chip.pressing{transform:scale(.97);box-shadow:0 0 0 3px rgba(122,34,32,.22)}
+.press-hint{margin:10px 2px 0;font-size:14px;font-weight:700;color:#8a7d6c;text-align:center;letter-spacing:-0.2px}
 .preset:active{transform:scale(.98)}
 .preset.active{background:var(--wine);border-color:var(--wine-dark);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
 .preset-tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
@@ -69,7 +73,14 @@ button{font-family:inherit}
 
 .big-input,.big-textarea{width:100%;font-family:inherit;font-size:26px;font-weight:700;padding:13px 14px;border-radius:14px;border:3px solid #cfc3ad;background:#fffdf9;color:#1c1a17}
 .big-textarea{min-height:150px;resize:vertical;line-height:1.35}
-.emph-input{border-color:#e0a9a5;background:#fffafa}
+/* 밑줄 그을 말 누르기 — 본문에서 뽑은 말을 톡 눌러 켜고 끈다 */
+.emph-block[hidden]{display:none}
+.word-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.word-chip{display:inline-flex;align-items:center;min-height:58px;padding:6px 18px;font-family:inherit;font-size:23px;font-weight:800;border-radius:999px;border:3px solid #d8cdb9;background:#fbf8f2;color:#2a2420;cursor:pointer;line-height:1.2}
+.word-chip:active{transform:scale(.97)}
+.word-chip span{pointer-events:none}
+.word-chip.on{border-color:var(--hl);background:#fff5f5;color:#111111;box-shadow:0 0 0 3px rgba(214,31,31,.14)}
+.word-chip.on span{text-decoration:underline #d61f1f;text-decoration-thickness:3px;text-decoration-skip-ink:none;-webkit-text-decoration-skip-ink:none;text-underline-offset:6px}
 .big-input:focus,.big-textarea:focus{outline:none;border-color:var(--wine);box-shadow:0 0 0 4px rgba(122,34,32,.18)}
 .big-input::placeholder,.big-textarea::placeholder{color:#a99d8b;font-weight:600}
 
@@ -316,6 +327,7 @@ button{font-family:inherit}
     <section class="card">
       <h2><span class="stepnum">1</span> 제목 고르기</h2>
       <div class="preset-grid" id="titlePresets"></div>
+      <p class="press-hint">💡 길게 누르면 바로 고칠 수 있어요</p>
       <p class="preset-hint" id="presetHint">고칠 예시를 눌러 주세요.<br>제목과 내용을 바꾸고 <b>저장</b>을 누르면 이 기기에만 저장돼요.</p>
       <div class="preset-editor" id="presetEditor">
         <div class="pe-head" id="peHead">예시 고치기</div>
@@ -335,6 +347,11 @@ button{font-family:inherit}
     <section class="card">
       <h2><span class="stepnum">2</span> 내용 입력</h2>
       <textarea id="bodyInput" class="big-textarea" rows="4" placeholder="여기에 큰 글씨로 들어갈 내용을 적으세요"></textarea>
+      <div class="emph-block" id="emphBlock" hidden>
+        <div class="sub-head">🔴 밑줄 그을 말 누르기 <small>(선택)</small></div>
+        <div class="word-chips" id="wordChips"></div>
+        <p class="input-hint">말을 톡 누르면 <b>빨간 밑줄</b>, 다시 누르면 풀려요.</p>
+      </div>
       <div class="date-box">
         <div class="sub-head">날짜 넣기 <small>(날짜가 글자로 들어가요)</small></div>
         <div class="date-row">
@@ -358,7 +375,8 @@ button{font-family:inherit}
         <p class="date-hint" id="dateHint">글 중간에 커서를 두고 누르면 그 자리에 들어가요.</p>
       </div>
       <div class="chip-grid" id="phraseChips"></div>
-      <p class="preset-hint" id="phraseHint">고칠 문구를 눌러 주세요.<br>문구를 바꾸고 <b>저장</b>을 누르면 이 기기에만 저장돼요.</p>
+      <p class="press-hint">💡 길게 누르면 바로 고칠 수 있어요</p>
+      <p class="preset-hint" id="phraseHint">고칠 문구를 누르세요. 바꾸고 <b>저장</b>하면 이 기기에만 남아요.</p>
       <div class="preset-editor" id="phraseEditor">
         <div class="pe-head" id="pheHead">문구 고치기</div>
         <label class="field-label" for="pheText">문구</label>
@@ -368,9 +386,6 @@ button{font-family:inherit}
           <button type="button" class="pe-cancel" id="pheCancel">취소</button>
         </div>
       </div>
-      <div class="sub-head">빨간 밑줄로 강조하기 <small>(선택)</small></div>
-      <input id="emphasisInput" class="big-input emph-input" type="text" placeholder="예: 복구 작업중" aria-label="빨간 밑줄로 강조할 단어" autocomplete="off">
-      <p class="input-hint">글씨는 그대로 두고 <b>빨간 밑줄</b>만 그어져요. 본문에서 [ ] 안에 넣은 단어도 같이 강조되고, 여러 단어는 쉼표로 구분해요.</p>
     </section>
 
     <section class="card shape-card">
@@ -547,7 +562,7 @@ var $ = function(id){ return document.getElementById(id); };
 var page = $('page'), scaler = $('scaler'), frame = $('frame'), frameInner = $('frameInner');
 var topBanner = $('topBanner'), bottomBanner = $('bottomBanner');
 var pTitle = $('pTitle'), pBody = $('pBody');
-var titleInput = $('titleInput'), bodyInput = $('bodyInput'), emphasisInput = $('emphasisInput');
+var titleInput = $('titleInput'), bodyInput = $('bodyInput');
 var toastTimer = null;
 var caretPos = null;   /* 본문에서 마지막으로 둔 커서 자리 — 날짜는 그 자리에 들어간다 */
 var caretEnd = null;   /* 커서를 드래그해 골라 둔 끝 자리 (고른 글자가 있으면 그 글자를 날짜로 바꾼다) */
@@ -689,9 +704,15 @@ function fitTitleLines(text, maxW, maxH, lineCap, allowBreak){
   return best;
 }
 
-/* ===== 빨간 밑줄 강조 처리: [단어] 대괄호 + 강조 단어 입력 ===== */
+/* ===== 빨간 밑줄 강조 =====
+   본문에서 [ ]로 묶은 곳에 빨간 밑줄을 긋는다.
+   띄어쓰기가 들어 있어도, 이웃한 말이 모두 밑줄이어도
+   빈칸에서 끊기지 않고 한 줄로 죽 이어지게 그린다. */
+var WORDCH = '0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ';   /* 말의 글자 — 이 글자 사이에 있으면 같은 말 안 */
+
 function escapeRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
+/* 예전에 '강조 단어' 칸에 적어 둔 말 (쉼표·띄어쓰기로 구분, 긴 말부터) */
 function emphasisTokens(text){
   if (!text) return [];
   var arr = text.split(/[,\uFF0C]+|\s+/);
@@ -708,6 +729,22 @@ function pushRun(runs, text, hl){
   if (!text) return;
   if (runs.length && runs[runs.length - 1].hl === hl) runs[runs.length - 1].text += text;
   else runs.push({ text: text, hl: hl });
+}
+
+/* 밑줄이 붙은 글자 사이에 낀 빈칸도 같은 밑줄로 잇는다
+   — 미리보기·인쇄·사진 저장이 모두 빈칸에서 끊기지 않게 */
+function joinHlRuns(runs){
+  for (var i = 1; i < runs.length - 1; i++){
+    if (!runs[i].hl && /^\s+$/.test(runs[i].text) && runs[i - 1].hl && runs[i + 1].hl) runs[i].hl = true;
+  }
+  var out = [];
+  for (var j = 0; j < runs.length; j++){
+    var r = runs[j];
+    if (!r.text) continue;
+    if (out.length && out[out.length - 1].hl === r.hl) out[out.length - 1].text += r.text;
+    else out.push({ text: r.text, hl: r.hl });
+  }
+  return out;
 }
 
 function buildBodyParagraphs(text, emphasis){
@@ -741,11 +778,140 @@ function buildBodyParagraphs(text, emphasis){
       last = bre.lastIndex;
     }
     addPlain(para.slice(last));
-    paragraphs.push(runs);
+    paragraphs.push(joinHlRuns(runs));
   }
   while (paragraphs.length && !paragraphs[0].length) paragraphs.shift();
   while (paragraphs.length && !paragraphs[paragraphs.length - 1].length) paragraphs.pop();
   return paragraphs;
+}
+
+/* ===== 본문 말을 눌러 밑줄 켜기/끄기 =====
+   본문 글이 기준이다. [ ]로 묶으면 밑줄, 풀면 밑줄이 사라진다.
+   이웃한 말을 둘 다 켜면 [복구] [작업중] -> [복구 작업중] 으로 한 덩이로 합친다. */
+function stripWordPunct(w){
+  return String(w).replace(new RegExp('^[^' + WORDCH + ']+|[^' + WORDCH + ']+$', 'g'), '');
+}
+
+/* 본문에서 밑줄 그을 수 있는 말 — 띄어쓰기로 나누고, 기호만 있는 토막은 뺀다 */
+function bodyWordList(){
+  var plain = String(bodyText || '').replace(/[\[\]]/g, ' ');
+  var parts = plain.split(/\s+/);
+  var out = [], seen = {};
+  for (var i = 0; i < parts.length; i++){
+    var w = stripWordPunct(parts[i]);
+    if (!w || seen[w]) continue;
+    seen[w] = true;
+    out.push(w);
+  }
+  return out;
+}
+
+/* 대괄호 밖 글쇠에만 손대기 (이미 밑줄인 곳은 건드리지 않는다) */
+function mapPlainText(body, fn){
+  var out = '', last = 0, m;
+  var re = /\[[^\[\]]*\]/g;
+  while ((m = re.exec(body)) !== null){
+    out += fn(body.slice(last, m.index)) + m[0];
+    last = re.lastIndex;
+  }
+  return out + fn(body.slice(last));
+}
+
+function wordBoundsRe(word){
+  return new RegExp('(^|[^' + WORDCH + '])(' + escapeRe(word) + ')(?=[^' + WORDCH + ']|$)', 'g');
+}
+
+/* 이웃해 붙은 두 덩이 [복구] [작업중] -> [복구 작업중] */
+function mergeBracketGroups(body){ return String(body).replace(/\] +\[/g, ' '); }
+
+function isWordOn(word){
+  var re = /\[([^\[\]]*)\]/g, m;
+  while ((m = re.exec(bodyText)) !== null){
+    var words = m[1].split(/\s+/);
+    for (var i = 0; i < words.length; i++){
+      if (stripWordPunct(words[i]) === word) return true;
+    }
+  }
+  return false;
+}
+
+/* 말을 밑줄로 — 본문에 있는 그 말을 모두 [ ]로 묶는다 */
+function markWordOn(word, partial){
+  var re = partial ? new RegExp(escapeRe(word), 'g') : wordBoundsRe(word);
+  bodyText = mapPlainText(bodyText, function(seg){
+    return seg.replace(re, function(all, pre, w){
+      if (partial) return '[' + all + ']';
+      return pre + '[' + w + ']';
+    });
+  });
+  bodyText = mergeBracketGroups(bodyText);
+}
+
+function setWordOn(word){
+  var before = bodyText;
+  markWordOn(word, false);
+  if (before === bodyText) markWordOn(word, true);   /* 붙어 있는 긴 말 안에 있으면 그 부분만 */
+}
+
+/* 말을 밑줄에서 빼기 — 그 말만 대괄호에서 빼고 본문에는 그대로 둔다
+   [가 나 다] -> [가] 나 [다] */
+function setWordOff(word){
+  bodyText = bodyText.replace(/\[([^\[\]]*)\]/g, function(all, inner){
+    var words = inner.split(/\s+/), hit = false, i;
+    for (i = 0; i < words.length; i++){
+      if (words[i] && stripWordPunct(words[i]) === word) hit = true;
+    }
+    if (!hit) return all;
+    var out = [], group = [];
+    var flush = function(){ if (group.length){ out.push('[' + group.join(' ') + ']'); group = []; } };
+    for (i = 0; i < words.length; i++){
+      if (!words[i]) continue;
+      if (stripWordPunct(words[i]) === word){ flush(); out.push(words[i]); }
+      else group.push(words[i]);
+    }
+    flush();
+    return out.join(' ');
+  });
+}
+
+function toggleWord(word){
+  if (!word) return;
+  if (isWordOn(word)) setWordOff(word);
+  else setWordOn(word);
+  bodyInput.value = bodyText;
+  caretPos = bodyInput.value.length;
+  caretEnd = caretPos;
+  render();
+}
+
+/* 예전 판의 '강조 단어'로 저장해 둔 것은 본문 대괄호로 옮겨 담는다 */
+function absorbEmphasis(){
+  var tokens = emphasisTokens(emphasisText);
+  if (!tokens.length) return;
+  for (var i = 0; i < tokens.length; i++) setWordOn(tokens[i]);
+  emphasisText = '';
+}
+
+function renderWords(){
+  var box = $('wordChips'), block = $('emphBlock');
+  if (!box || !block) return;
+  var words = bodyWordList();
+  block.hidden = !words.length;
+  box.innerHTML = '';
+  for (var i = 0; i < words.length; i++){
+    (function(w){
+      var on = isWordOn(w);
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'word-chip' + (on ? ' on' : '');
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var sp = document.createElement('span');
+      sp.textContent = w;
+      b.appendChild(sp);
+      b.addEventListener('click', function(){ toggleWord(w); });
+      box.appendChild(b);
+    })(words[i]);
+  }
 }
 
 function runsToTokens(runs){
@@ -836,7 +1002,7 @@ function wrapRich(paragraphs, size, weight, maxW){
       }
     }
     if (!runs.length) runs.push({ text: '', hl: false });
-    out.push({ runs: runs, width: width, para: rawLines[i].p });
+    out.push({ runs: joinHlRuns(runs), width: width, para: rawLines[i].p });
   }
   return out;
 }
@@ -1167,6 +1333,7 @@ function render(){
   var pv = $('previewPaper');
   if (pv) pv.textContent = paper + ' ' + (L.portrait ? '세로' : '가로') + ' 미리보기';
 
+  renderWords();      /* 밑줄 그을 말 버튼도 본문과 늘 맞춰 둔다 */
   saveSettings();
   fitPreview();
 }
@@ -1368,10 +1535,6 @@ function buildUI(){
   bodyInput.addEventListener('input', function(){
     bodyText = bodyInput.value;
     trackCaret();
-    render();
-  });
-  emphasisInput.addEventListener('input', function(){
-    emphasisText = emphasisInput.value;
     render();
   });
 
@@ -1633,6 +1796,57 @@ function onCalDayClick(d){
   insertDateText(koreanRange(a, b));
 }
 
+/* ===== 0.5초 길게 누르면 바로 고치기 =====
+   예시·문구를 길게 누르면 편집 화면이 바로 열린다.
+   손가락이 8px 넘게 움직이면(스크롤) 바로 취소해, 스크롤 중에 잘못 열리지 않는다. */
+var LONG_PRESS_MS = 500;
+var LONG_PRESS_SLOP = 8;
+
+function makeLongPress(el, onLong){
+  var timer = null, sx = 0, sy = 0, holding = false;
+
+  function stop(){
+    if (timer){ clearTimeout(timer); timer = null; }
+    holding = false;
+    el.classList.remove('pressing');
+  }
+
+  el.addEventListener('pointerdown', function(ev){
+    if (ev.button != null && ev.button > 0) return;   /* 오른쪽·가운데 버튼은 빼고 */
+    el.__lpBlock = false;
+    sx = ev.clientX; sy = ev.clientY;
+    holding = true;
+    el.classList.add('pressing');
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(function(){
+      timer = null;
+      if (!holding) return;
+      holding = false;
+      el.classList.remove('pressing');
+      el.__lpBlock = true;                       /* 손을 뗈 때 오는 click은 먹는다 */
+      setTimeout(function(){ el.__lpBlock = false; }, 800);
+      try { if (el.releasePointerCapture && ev.pointerId != null) el.releasePointerCapture(ev.pointerId); } catch (e){}
+      onLong();
+    }, LONG_PRESS_MS);
+  });
+
+  el.addEventListener('pointermove', function(ev){
+    if (!holding) return;
+    var dx = ev.clientX - sx, dy = ev.clientY - sy;
+    if (dx * dx + dy * dy > LONG_PRESS_SLOP * LONG_PRESS_SLOP) stop();
+  });
+
+  ['pointerup', 'pointercancel', 'pointerleave', 'dragstart'].forEach(function(t){
+    el.addEventListener(t, function(){
+      if (t === 'pointerup' && el.__lpBlock) return;   /* 길게 누른 뒤 손 떼기 */
+      stop();
+    });
+  });
+
+  /* 길게 누를 때 브라우저 메뉴·글자 골라지기가 뜨지 않게 */
+  el.addEventListener('contextmenu', function(ev){ ev.preventDefault(); });
+}
+
 /* ===== 예시 버튼 그리기 · 편집 ===== */
 function renderPresets(){
   var tp = $('titlePresets');
@@ -1643,6 +1857,7 @@ function renderPresets(){
     b.setAttribute('data-title', p.title || '');
     b.textContent = p.title || ('예시 ' + (idx + 1));
     b.addEventListener('click', function(){
+      if (b.__lpBlock) return;                 /* 길게 눌러 고치기를 열었으면 그냥 넘기기 */
       if (editingPresets){ openPresetEditor(idx); return; }
       titleText = p.title;
       titleInput.value = p.title;
@@ -1651,10 +1866,10 @@ function renderPresets(){
       caretPos = bodyInput.value.length;
       caretEnd = caretPos;
       emphasisText = '';
-      emphasisInput.value = '';
       syncTitlePresets();
       render();
     });
+    makeLongPress(b, function(){ openPresetEditor(idx); });   /* 0.5초 길게 누르면 바로 고치기 */
     tp.appendChild(b);
   });
   syncTitlePresets();
@@ -1670,6 +1885,7 @@ function renderPhrases(){
     b.type = 'button'; b.className = 'chip';
     b.textContent = (editingPhrases ? '' : '+ ') + phrase;
     b.addEventListener('click', function(){
+      if (b.__lpBlock) return;                 /* 길게 눌러 고치기를 열었으면 그냥 넘기기 */
       if (editingPhrases){ openPhraseEditor(idx); return; }
       var cur = bodyInput.value.replace(/\s+$/, '');
       bodyInput.value = cur ? (cur + '\n' + phrase) : phrase;
@@ -1678,6 +1894,7 @@ function renderPhrases(){
       caretEnd = caretPos;
       render();
     });
+    makeLongPress(b, function(){ openPhraseEditor(idx); });   /* 0.5초 길게 누르면 바로 고치기 */
     pc.appendChild(b);
   });
 }
@@ -1860,7 +2077,8 @@ function loadPreset(idx){
   var s = savedNotices[idx];
   if (!s) return;
   titleText = s.title; bodyText = s.body; emphasisText = s.emphasis || '';
-  titleInput.value = titleText; bodyInput.value = bodyText; emphasisInput.value = emphasisText;
+  absorbEmphasis();
+  titleInput.value = titleText; bodyInput.value = bodyText;
   caretPos = bodyInput.value.length;
   caretEnd = caretPos;
   syncTitlePresets();
@@ -2004,6 +2222,17 @@ function drawToCanvas(scale){
       var line = block.lines[i];
       var cy = block.top + block.lineH * i + block.lineH / 2 + size * 0.035;
       var x = centerX - line.width / 2;
+      var underFrom = null, underTo = null;
+      var flushUnder = function(){
+        if (underFrom == null) return;
+        var uy = Math.round((cy + drop) * exportScale) / exportScale;
+        var uh = Math.max(1 / exportScale, Math.round(th * exportScale) / exportScale);
+        var x0 = Math.round(underFrom * exportScale) / exportScale;
+        var x1 = Math.round(underTo * exportScale) / exportScale;
+        ctx.fillStyle = COLORS.hl;
+        ctx.fillRect(x0, uy, Math.max(1 / exportScale, x1 - x0), uh);   /* 이어진 구간은 선 하나로 */
+        underFrom = null; underTo = null;
+      };
       for (var j = 0; j < line.runs.length; j++){
         var r = line.runs[j];
         if (!r.text) continue;
@@ -2011,13 +2240,14 @@ function drawToCanvas(scale){
         ctx.fillText(r.text, x, cy);
         var w = ctx.measureText(r.text).width;
         if (r.hl){
-          var uy = Math.round((cy + drop) * exportScale) / exportScale;
-          var uh = Math.max(1 / exportScale, Math.round(th * exportScale) / exportScale);
-          ctx.fillStyle = COLORS.hl;
-          ctx.fillRect(x, uy, w, uh);
+          if (underFrom == null) underFrom = x;
+          underTo = x + w;                        // 띄어쓰기까지 포함해 끝까지
+        } else {
+          flushUnder();
         }
         x += w;
       }
+      flushUnder();
     }
   }
   drawPlain(LL.title, COLORS.title, '800');
@@ -2093,9 +2323,9 @@ function init(){
   bodyInput.value = bodyText;
   caretPos = bodyInput.value.length;
   caretEnd = caretPos;
-  emphasisInput.value = emphasisText;
-  syncTitlePresets();
-  renderSavedList();
+  absorbEmphasis();
+  bodyInput.value = bodyText;
+  syncTitlePresets();  renderSavedList();
   render();
   window.addEventListener('resize', fitPreview);
   if (window.visualViewport){
