@@ -154,22 +154,39 @@ button{font-family:inherit}
 .date-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .date-btn{display:flex;align-items:center;justify-content:center;min-height:62px;font-size:21px;font-weight:800;border-radius:14px;border:3px solid #e2cfa4;background:#fff7e6;color:#5a3a12;cursor:pointer;padding:4px 6px;font-family:inherit;line-height:1.2}
 .date-btn:active{transform:scale(.98)}
-.date-custom{display:flex;align-items:center;gap:10px;margin-top:8px;min-height:64px;padding:4px 12px;border-radius:14px;border:3px solid #e2cfa4;background:#fffdf6;cursor:pointer}
-.date-custom span{font-size:19px;font-weight:800;color:#5a3a12;flex:none;white-space:nowrap}
-.date-custom input[type="date"]{flex:1;min-width:0;min-height:52px;padding:0 2px;border:none;background:transparent;color:#5a3a12;font-family:inherit;font-size:20px;font-weight:800;cursor:pointer}
-/* 기간(시작~끝) 넣기 */
-.date-range-toggle{width:100%;margin-top:8px;justify-content:center}
-.date-range-toggle[aria-expanded="true"]{background:#f6e7c6;border-color:#c9a44f}
-.date-range-panel{margin-top:8px;padding:10px;border-radius:14px;border:3px dashed #e2cfa4;background:#fffdf6}
-.date-range-panel[hidden]{display:none}
-.date-range-row{display:grid;grid-template-columns:1fr;gap:8px}
-.date-range-row .date-custom{margin-top:0;min-height:58px;padding:4px 10px}
-.date-range-row .date-custom span{font-size:18px;min-width:34px}
-.date-range-row .date-custom input[type="date"]{font-size:19px;min-height:48px}
-@media (min-width:560px){.date-range-row{grid-template-columns:1fr 1fr}}
-.date-range-insert{width:100%;margin-top:8px;background:#5a3a12;border-color:#5a3a12;color:#fff8ea}
-.date-range-msg{margin:8px 2px 0;font-size:15px;font-weight:800;color:#b45309;line-height:1.35}
-.date-range-msg[hidden]{display:none}
+.date-cal-toggle{width:100%;margin-top:8px;justify-content:center}
+.date-cal-toggle[aria-expanded="true"]{background:#f6e7c6;border-color:#c9a44f}
+/* 달력 한 장 — 같은 날 두 번이면 하루, 다른 날 두 번이면 기간 */
+.date-cal-panel{margin-top:10px;padding:8px 8px 10px;border-radius:16px;border:3px solid #c9a44f;background:#fffdf6;scroll-margin-top:24px}
+.date-cal-panel[hidden]{display:none}
+.cal-head{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;margin-bottom:6px}
+.cal-nav{width:56px;height:56px;padding:0;border-radius:14px;border:3px solid #e2cfa4;background:#fff7e6;color:#5a3a12;font-family:inherit;font-size:30px;font-weight:800;line-height:1;cursor:pointer}
+.cal-nav:active{transform:scale(.97)}
+.cal-title{text-align:center;font-size:23px;font-weight:800;color:#5a3a12}
+.cal-week{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:3px}
+.cal-week span{text-align:center;font-size:15px;font-weight:800;color:#6b5b45}
+.cal-week .sun{color:#d81f1f}
+.cal-week .sat{color:#1f4fbf}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-day{position:relative;display:flex;align-items:center;justify-content:center;min-height:50px;padding:0;border-radius:12px;border:2px solid transparent;background:#fff;color:#2a2420;font-family:inherit;font-size:20px;font-weight:800;cursor:pointer}
+.cal-day:active{transform:scale(.96)}
+.cal-day.sun{color:#d81f1f}
+.cal-day.sat{color:#1f4fbf}
+.cal-day.blank{background:transparent;border-color:transparent;cursor:default}
+.cal-day.today{border-color:#c9a44f;background:#fff3d4}
+.cal-day.today::after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#b45309}
+.cal-day.inrange{background:#f7e9c9;border-color:#f0dfb4}
+.cal-day.edge{background:#5a3a12;border-color:#5a3a12;color:#fff8ea}
+.cal-day.edge.today{border-color:#c9a44f}
+.cal-pick{margin:9px 2px 0;font-size:16px;font-weight:800;color:#8a5a12;line-height:1.4}
+.cal-pick b{color:#5a3a12}
+.date-cal-close{width:100%;margin-top:8px;background:#f7f2e8;border-color:#d8cdb9;color:#4a4038;min-height:56px;font-size:19px}
+@media (max-width:420px){
+  .cal-nav{width:48px;height:48px;font-size:26px}
+  .cal-title{font-size:21px}
+  .cal-day{min-height:44px;font-size:18px}
+  .cal-pick{font-size:15px}
+}
 .date-hint{margin:10px 2px 0;font-size:15px;font-weight:700;color:#8a7d6c;line-height:1.4}
 .date-hint b{color:#5a3a12}
 
@@ -302,24 +319,19 @@ button{font-family:inherit}
           <button type="button" class="date-btn" id="btnDateToday">📅 오늘</button>
           <button type="button" class="date-btn" id="btnDateTomorrow">📅 내일</button>
         </div>
-        <label class="date-custom">
-          <span>📅 다른 날짜</span>
-          <input type="date" id="datePicker" aria-label="다른 날짜 골라 넣기" autocomplete="off">
-        </label>
-        <button type="button" class="date-btn date-range-toggle" id="btnRangeToggle" aria-expanded="false" aria-controls="rangePanel">📅 기간 넣기 (시작~끝)</button>
-        <div class="date-range-panel" id="rangePanel" hidden>
-          <div class="date-range-row">
-            <label class="date-custom">
-              <span>시작</span>
-              <input type="date" id="rangeStart" aria-label="기간 시작 날짜" autocomplete="off">
-            </label>
-            <label class="date-custom">
-              <span>끝</span>
-              <input type="date" id="rangeEnd" aria-label="기간 끝 날짜" autocomplete="off">
-            </label>
+        <button type="button" class="date-btn date-cal-toggle" id="btnCalToggle" aria-expanded="false" aria-controls="calPanel">📅 달력에서 고르기</button>
+        <div class="date-cal-panel" id="calPanel" hidden>
+          <div class="cal-head">
+            <button type="button" class="cal-nav" id="calPrev" aria-label="지난달 보기">‹</button>
+            <div class="cal-title" id="calTitle" aria-live="polite">2026년 12월</div>
+            <button type="button" class="cal-nav" id="calNext" aria-label="다음달 보기">›</button>
           </div>
-          <button type="button" class="date-btn date-range-insert" id="btnRangeInsert">✔ 이 기간 넣기</button>
-          <p class="date-range-msg" id="rangeMsg" hidden></p>
+          <div class="cal-week" aria-hidden="true">
+            <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+          </div>
+          <div class="cal-grid" id="calGrid" role="group" aria-label="날짜 고르기"></div>
+          <p class="cal-pick" id="calPick" aria-live="polite">날짜를 눌러 주세요. 같은 날을 두 번 누르면 <b>하루</b>, 다른 날을 누르면 <b>기간</b>이 돼요.</p>
+          <button type="button" class="date-btn date-cal-close" id="calClose">✕ 달력 닫기</button>
         </div>
         <p class="date-hint" id="dateHint">글 중간에 커서를 두고 누르면 그 자리에 들어가요.</p>
       </div>
@@ -1357,18 +1369,17 @@ function buildUI(){
     if (document.activeElement === bodyInput) trackCaret();
   });
 
-  /* 날짜 넣기 — 오늘 / 내일 / 달력에서 고르기 / 기간(시작~끝) (저절로 들어가는 날짜는 없다) */
+  /* 날짜 넣기 — 오늘 / 내일 / 달력에서 고르기 (저절로 들어가는 날짜는 없다) */
   $('btnDateToday').addEventListener('click', function(){ insertDateText(koreanDate(new Date())); });
   $('btnDateTomorrow').addEventListener('click', function(){
     var d = new Date();
     d.setDate(d.getDate() + 1);
     insertDateText(koreanDate(d));
   });
-  $('datePicker').addEventListener('change', onDatePicked);
-  $('btnRangeToggle').addEventListener('click', toggleRangePanel);
-  $('rangeStart').addEventListener('change', onRangeStartPicked);
-  $('rangeEnd').addEventListener('change', onRangeEndPicked);
-  $('btnRangeInsert').addEventListener('click', insertRangeText);
+  $('btnCalToggle').addEventListener('click', toggleCalPanel);
+  $('calPrev').addEventListener('click', function(){ shiftCalMonth(-1); });
+  $('calNext').addEventListener('click', function(){ shiftCalMonth(1); });
+  $('calClose').addEventListener('click', closeCalPanel);
 
   /* 모양·종이 접기 (처음엔 접힌 채로 — 1·2·3단계만 보이게) */
   var shapeToggle = $('btnShapeToggle'), shapePanel = $('shapePanel');
@@ -1395,8 +1406,7 @@ function syncTitlePresets(){
   });
 }
 
-/* ===== 날짜 넣기 (오늘 · 내일 · 달력 · 기간) ===== */
-var lastPickedDate = '';
+/* ===== 날짜 넣기 (오늘 · 내일 · 달력 한 장) ===== */
 
 function koreanDate(d){
   var wd = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1405,17 +1415,6 @@ function koreanDate(d){
 
 function koreanRange(a, b){
   return koreanDate(a) + ' ~ ' + koreanDate(b);
-}
-
-/* YYYY-MM-DD 칸에 적힌 진짜 날짜만 읽는다 (엉뚱한 값은 null) */
-function parseISODate(v){
-  if (!v) return null;
-  var p = String(v).split('-');
-  if (p.length !== 3) return null;
-  var y = Number(p[0]), mo = Number(p[1]), dy = Number(p[2]);
-  var d = new Date(y, mo - 1, dy);
-  if (isNaN(d.getTime()) || d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== dy) return null;
-  return d;
 }
 
 function isoDate(d){
@@ -1466,71 +1465,135 @@ function insertDateText(txt){
   toast(txt + ' 넣었어요.');
 }
 
-function onDatePicked(){
-  var d = parseISODate(this.value);
-  if (!d) return;
-  /* 달력에서 고른 진짜 날짜만 넣는다 (같은 날짜를 다시 골라도 또 넣을 수 있게 값은 비운다) */
-  lastPickedDate = this.value;
-  insertDateText(koreanDate(d));
-  this.value = '';
+/* ===== 달력 한 장 — 처음 누른 날이 시작, 두 번째 누른 날이 끝 (같은 날 두 번이면 하루) ===== */
+var calMonth = null;   /* 지금 보이는 달의 1일 */
+var calStart = null;   /* 첫 번째로 누른 날 */
+var calEnd = null;     /* 두 번째로 누른 날 (기간일 때만) */
+
+function dayOnly(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+
+function sameDay(a, b){
+  return !!a && !!b && a.getFullYear() === b.getFullYear() &&
+         a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-/* ===== 기간(시작~끝) 넣기 ===== */
-function rangeMsg(msg){
-  var el = $('rangeMsg');
+function toggleCalPanel(){
+  if ($('calPanel').hidden) openCalPanel();
+  else closeCalPanel();
+}
+
+function openCalPanel(){
+  var panel = $('calPanel'), btn = $('btnCalToggle');
+  resetCalPick();
+  var today = dayOnly(new Date());
+  calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  panel.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  renderCal();
+  /* 폰에서는 달력이 화면 밖으로 내려가지 않게 달력 위쪽이 보이도록 맞춘다 */
+  try { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err){}
+}
+
+function closeCalPanel(){
+  var panel = $('calPanel'), btn = $('btnCalToggle');
+  panel.hidden = true;
+  btn.setAttribute('aria-expanded', 'false');
+  resetCalPick();
+}
+
+function resetCalPick(){
+  calStart = null;
+  calEnd = null;
+  setCalPick('');
+}
+
+function setCalPick(html){
+  var el = $('calPick');
   if (!el) return;
-  el.textContent = msg || '';
-  el.hidden = !msg;
+  el.innerHTML = html || '날짜를 눌러 주세요. 같은 날을 <b>두 번</b> 누르면 하루, <b>다른 날</b>을 누르면 기간이 돼요.';
 }
 
-/* 기간 칸을 연다 — 처음 열 때는 오늘로 채워 두고, 시작일만 바꾸면 끝 날짜가 따라온다 */
-function toggleRangePanel(){
-  var panel = $('rangePanel'), btn = $('btnRangeToggle');
-  var open = panel.hidden;
-  panel.hidden = !open;
-  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-  if (open){
-    var st = $('rangeStart'), en = $('rangeEnd');
-    var today = isoDate(new Date());
-    if (!parseISODate(st.value)) st.value = today;
-    if (!parseISODate(en.value)) en.value = st.value;
-    rangeMsg('');
+function shiftCalMonth(step){
+  if (!calMonth){
+    var now = dayOnly(new Date());
+    calMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+  calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + step, 1);
+  renderCal();
+}
+
+/* 한 달을 그린다 — 일요일 빨강 · 토요일 파랑 · 오늘 테두리 · 고른 날·기간 칠하기 */
+function renderCal(){
+  if (!calMonth) return;
+  var y = calMonth.getFullYear(), m = calMonth.getMonth();
+  var title = $('calTitle');
+  if (title) title.textContent = y + '년 ' + (m + 1) + '월';
+
+  var grid = $('calGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  var today = dayOnly(new Date());
+  var firstDay = new Date(y, m, 1).getDay();
+  var lastDate = new Date(y, m + 1, 0).getDate();
+  var lo = null, hi = null;
+  if (calStart && calEnd){
+    lo = calStart.getTime() <= calEnd.getTime() ? calStart : calEnd;
+    hi = calStart.getTime() <= calEnd.getTime() ? calEnd : calStart;
+  }
+
+  var i;
+  for (i = 0; i < firstDay; i++){
+    var blank = document.createElement('div');
+    blank.className = 'cal-day blank';
+    grid.appendChild(blank);
+  }
+
+  for (i = 1; i <= lastDate; i++){
+    (function(day){
+      var d = new Date(y, m, day);
+      var wd = d.getDay();
+      var cls = 'cal-day' + (wd === 0 ? ' sun' : (wd === 6 ? ' sat' : ''));
+      if (sameDay(d, today)) cls += ' today';
+      if ((calStart && sameDay(d, calStart)) || (calEnd && sameDay(d, calEnd))) cls += ' edge';
+      if (lo && hi && d.getTime() > lo.getTime() && d.getTime() < hi.getTime()) cls += ' inrange';
+
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = cls;
+      b.textContent = String(day);
+      b.setAttribute('data-iso', isoDate(d));
+      b.setAttribute('aria-label', (m + 1) + '월 ' + day + '일');
+      if (sameDay(d, today)) b.setAttribute('aria-current', 'date');
+      b.addEventListener('click', function(){ onCalDayClick(d); });
+      grid.appendChild(b);
+    })(i);
   }
 }
 
-function onRangeStartPicked(){
-  var st = parseISODate($('rangeStart').value), en = parseISODate($('rangeEnd').value);
-  rangeMsg('');
-  if (!st) return;
-  /* 끝 날짜가 비었거나 시작일보다 빠르면 시작일에 맞춰 둔다 */
-  if (!en || en.getTime() < st.getTime()) $('rangeEnd').value = $('rangeStart').value;
-}
+/* 1번째 누름 = 시작일만 잡아 둔다 (달력은 열어 둔 채) / 2번째 누름 = 바로 넣고 달력을 닫는다 */
+function onCalDayClick(d){
+  var day = dayOnly(d);
 
-function onRangeEndPicked(){
-  var st = parseISODate($('rangeStart').value), en = parseISODate($('rangeEnd').value);
-  rangeMsg('');
-  if (!en) return;
-  if (!st){ $('rangeStart').value = $('rangeEnd').value; return; }
-  if (en.getTime() < st.getTime()){
-    rangeMsg('끝 날짜가 시작일보다 빨라서, 시작일과 바꿔 넣을게요. (' + isoDate(en) + ' ~ ' + isoDate(st) + ')');
+  if (!calStart){
+    calStart = day;
+    calEnd = null;
+    setCalPick('<b>' + koreanDate(day) + '</b> 선택됨 · 같은 날 한 번 더 누르면 하루, 다른 날 누르면 기간으로 들어가요.');
+    renderCal();
+    return;
   }
-}
 
-function insertRangeText(){
-  var st = parseISODate($('rangeStart').value), en = parseISODate($('rangeEnd').value);
-  if (!st && !en){ rangeMsg('시작 날짜와 끝 날짜를 골라 주세요.'); return; }
-  if (!st) st = en;
-  if (!en) en = st;
-  if (en.getTime() < st.getTime()){
-    /* 순서가 뒤집혔으면 바꿔서 넣는다 */
-    var tmp = st; st = en; en = tmp;
-    $('rangeStart').value = isoDate(st);
-    $('rangeEnd').value = isoDate(en);
-    rangeMsg('두 날짜를 바꿔 ' + koreanRange(st, en) + '로 넣었어요.');
-  } else {
-    rangeMsg('');
+  if (sameDay(calStart, day)){
+    closeCalPanel();
+    insertDateText(koreanDate(day));
+    return;
   }
-  insertDateText(koreanRange(st, en));
+
+  /* 다른 날을 누르면 기간 — 나중에 누른 날이 더 이르면 순서를 바꿔 넣는다 */
+  var a = calStart, b = day;
+  if (b.getTime() < a.getTime()){ var tmp = a; a = b; b = tmp; }
+  closeCalPanel();
+  insertDateText(koreanRange(a, b));
 }
 
 /* ===== 예시 버튼 그리기 · 편집 ===== */
