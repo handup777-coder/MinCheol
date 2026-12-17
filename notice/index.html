@@ -76,11 +76,11 @@ button{font-family:inherit}
 /* 밑줄 그을 말 누르기 — 본문에서 뽑은 말을 톡 눌러 켜고 끈다 */
 .emph-block[hidden]{display:none}
 .word-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.word-chip{display:inline-flex;align-items:center;min-height:58px;padding:6px 18px;font-family:inherit;font-size:23px;font-weight:800;border-radius:999px;border:3px solid #d8cdb9;background:#fbf8f2;color:#2a2420;cursor:pointer;line-height:1.2}
+.word-chip{display:inline-flex;align-items:center;min-height:58px;padding:8px 18px;font-family:inherit;font-size:23px;font-weight:800;border-radius:999px;border:3px solid #d8cdb9;background:#fbf8f2;color:#2a2420;cursor:pointer;line-height:1.2}
 .word-chip:active{transform:scale(.97)}
-.word-chip span{pointer-events:none}
+.word-chip span{pointer-events:none;border-bottom:0 solid transparent;padding-bottom:2px}
 .word-chip.on{border-color:var(--hl);background:#fff5f5;color:#111111;box-shadow:0 0 0 3px rgba(214,31,31,.14)}
-.word-chip.on span{text-decoration:underline #d61f1f;text-decoration-thickness:3px;text-decoration-skip-ink:none;-webkit-text-decoration-skip-ink:none;text-underline-offset:6px}
+.word-chip.on span{border-bottom:3px solid var(--hl)}
 .big-input:focus,.big-textarea:focus{outline:none;border-color:var(--wine);box-shadow:0 0 0 4px rgba(122,34,32,.18)}
 .big-input::placeholder,.big-textarea::placeholder{color:#a99d8b;font-weight:600}
 
