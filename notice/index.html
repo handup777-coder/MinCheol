@@ -1352,10 +1352,14 @@ function insertDateText(txt){
 function onDatePicked(){
   var v = this.value;
   if (!v || v === lastPickedDate) return;
-  lastPickedDate = v;
   var p = v.split('-');
-  var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
-  if (!isNaN(d.getTime())) insertDateText(koreanDate(d));
+  if (p.length !== 3) return;
+  var y = Number(p[0]), mo = Number(p[1]), dy = Number(p[2]);
+  var d = new Date(y, mo - 1, dy);
+  /* 달력에서 고른 진짜 날짜만 넣는다 (칸에 엉뚱하게 적힌 값은 무시) */
+  if (isNaN(d.getTime()) || d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== dy) return;
+  lastPickedDate = v;
+  insertDateText(koreanDate(d));
 }
 
 /* ===== 예시 버튼 그리기 · 편집 ===== */
