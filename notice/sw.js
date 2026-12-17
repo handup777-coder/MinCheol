@@ -1,6 +1,6 @@
 // 뚝딱 안내문 (/MinCheol/notice/) - 오프라인 지원 서비스 워커
 // 범위: self.registration.scope = .../MinCheol/notice/
-const CACHE_NAME = 'ddakddak-notice-v4';
+const CACHE_NAME = 'ddakddak-notice-v5';
 const ASSETS = [
   './',
   './index.html',

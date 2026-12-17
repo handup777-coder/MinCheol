@@ -160,6 +160,26 @@ button{font-family:inherit}
   .pe-actions{grid-template-columns:1fr}
 }
 
+/* ===== 글자 수 안내 (0/30자) ===== */
+.char-count{margin:6px 2px 0;text-align:right;font-size:17px;font-weight:800;color:#7a6d5c;line-height:1.3}
+.char-count.full{color:#b45309}
+.char-count.over{color:var(--red)}
+
+/* ===== 큰 확인 창 (인앱 브라우저는 window.confirm을 막는 경우가 많아 화면 안에서 묻는다) ===== */
+#confirmOverlay{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(28,20,16,.58);display:none;align-items:center;justify-content:center;padding:18px;z-index:1000}
+#confirmOverlay.show{display:flex}
+.confirm-box{width:100%;max-width:560px;max-height:92vh;overflow-y:auto;background:#fff;border:3px solid #e2cfa4;border-radius:22px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:24px 20px 20px;text-align:center}
+.confirm-icon{font-size:48px;line-height:1;margin-bottom:10px}
+.confirm-title{font-size:27px;font-weight:800;color:var(--wine);line-height:1.25;margin-bottom:10px;word-break:keep-all}
+.confirm-msg{font-size:20px;font-weight:700;color:#4a4038;line-height:1.5;white-space:pre-line;margin-bottom:22px;word-break:keep-all}
+.confirm-msg:empty{display:none}
+.confirm-actions{display:flex;flex-direction:column;gap:10px}
+.confirm-yes,.confirm-no{min-height:76px;border-radius:16px;font-size:24px;font-weight:800;cursor:pointer;padding:10px 12px;line-height:1.2;font-family:inherit}
+.confirm-yes{border:none;background:var(--wine);color:#fff;box-shadow:0 4px 0 var(--wine-dark)}
+.confirm-yes.danger{background:#b91c1c;box-shadow:0 4px 0 #7f1d1d}
+.confirm-no{border:3px solid #d8cdb9;background:#f7f2e8;color:#4a4038}
+.confirm-yes:active,.confirm-no:active{transform:scale(.99)}
+
 /* ===== 인쇄: UI 숨기고 A4 안내문만 종이에 꽉 차게 ===== */
 @media print{
   html,body{margin:0 !important;padding:0 !important;background:#fff !important;height:auto !important;overflow:visible !important}
@@ -214,6 +234,7 @@ button{font-family:inherit}
         <div class="pe-head" id="peHead">예시 고치기</div>
         <label class="field-label" for="peTitle">제목</label>
         <input id="peTitle" class="big-input" type="text" maxlength="30" placeholder="예: 누수 주의" autocomplete="off">
+        <p class="char-count" id="peTitleCount">0 / 30자</p>
         <label class="field-label" for="peBody">내용</label>
         <textarea id="peBody" class="big-textarea" rows="3" placeholder="예: 현재 [복구 작업중] 입니다."></textarea>
         <p class="input-hint">내용에 <b>[단어]</b>처럼 대괄호로 감싸면 파란 글씨가 돼요.</p>
@@ -224,6 +245,7 @@ button{font-family:inherit}
       </div>
       <label class="field-label" for="titleInput">제목 직접 쓰기</label>
       <input id="titleInput" class="big-input" type="text" maxlength="30" placeholder="예: 엘리베이터 점검" autocomplete="off">
+      <p class="char-count" id="titleCount">0 / 30자</p>
     </section>
 
     <section class="card">
@@ -237,7 +259,8 @@ button{font-family:inherit}
       <div class="preset-editor" id="phraseEditor">
         <div class="pe-head" id="pheHead">문구 고치기</div>
         <label class="field-label" for="pheText">문구</label>
-        <input id="pheText" class="big-input" type="text" maxlength="30" placeholder="예: 배관 누수 작업 예정" autocomplete="off">
+        <input id="pheText" class="big-input" type="text" maxlength="40" placeholder="예: 배관 누수 작업 예정" autocomplete="off">
+        <p class="char-count" id="pheTextCount">0 / 40자</p>
         <div class="pe-actions">
           <button type="button" class="pe-save" id="pheSave">✔ 저장</button>
           <button type="button" class="pe-cancel" id="pheCancel">취소</button>
@@ -245,6 +268,7 @@ button{font-family:inherit}
       </div>
       <div class="sub-head">파란 글씨로 강조하기 <small>(선택)</small></div>
       <input id="emphasisInput" class="big-input emph-input" type="text" maxlength="40" placeholder="예: 복구 작업중" autocomplete="off">
+      <p class="char-count" id="emphasisCount">0 / 40자</p>
       <p class="input-hint">내용에 <b>[단어]</b>처럼 대괄호로 감싸도 파란 글씨가 돼요. 여러 단어는 쉼표로 구분해요.</p>
     </section>
 
@@ -308,6 +332,19 @@ button{font-family:inherit}
   </div>
 </main>
 
+<!-- 큰 확인 창: window.confirm 대신 화면 안에서 묻는다 (카톡 등 인앱 브라우저 대응) -->
+<div id="confirmOverlay" class="no-print" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMsg" aria-hidden="true">
+  <div class="confirm-box">
+    <div class="confirm-icon" id="confirmIcon">❓</div>
+    <div class="confirm-title" id="confirmTitle">확인해 주세요</div>
+    <div class="confirm-msg" id="confirmMsg"></div>
+    <div class="confirm-actions">
+      <button type="button" class="confirm-yes" id="confirmYes">네</button>
+      <button type="button" class="confirm-no" id="confirmNo">취소</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -348,6 +385,10 @@ var DEFAULT_PRESETS = [
 /* 내용 빠른 문구 4개 (이 기기에서 고칠 수 있다) */
 var DEFAULT_PHRASES = ['배관 누수 작업 예정', '이동 주차 부탁드립니다', '승강기 점검 중', '미끄럼 주의'];
 var STORAGE_KEY = 'ddakddak_notice_settings_v1';
+var MAX_TITLE = 30;    // 제목 글자 수
+var MAX_PHRASE = 40;   // 내용 빠른 문구 글자 수
+var MAX_EMPH = 40;     // 파란 글씨 강조 단어 글자 수
+var PHRASE_COUNT = 4;  // 내용 빠른 문구는 4개까지 (예전 저장분이 더 있어도 4개만 쓴다)
 
 /* 기본값: 상단 와인 로고 + 하단 골드 로고 + 갈색 이중 테두리 (원본 양식) */
 var DEFAULTS = { topLogo: true, bottomLogo: true, topStyle: 'wine', bottomStyle: 'gold', bottomWoori: true, border: 'double', orientation: 'portrait', paper: 'A4' };
@@ -976,6 +1017,7 @@ function render(){
   if (pv) pv.textContent = paper + ' ' + (L.portrait ? '세로' : '가로') + ' 미리보기';
 
   saveSettings();
+  paintCounters();
   fitPreview();
 }
 
@@ -1040,18 +1082,25 @@ function defaultPhrases(){ return DEFAULT_PHRASES.slice(); }
 function loadPhrases(){
   var s = readStore();
   var raw = s.phrases;
+  var out = [];
+  // 예전 버전에서 4개보다 많이 저장됐어도 4개까지만 쓴다
   if (raw && raw.length){
-    var out = [];
-    for (var i = 0; i < raw.length && out.length < 8; i++){
+    for (var i = 0; i < raw.length && out.length < PHRASE_COUNT; i++){
       var x = raw[i];
       if (typeof x === 'string'){
         var t = x.replace(/^\s+|\s+$/g, '');
-        if (t) out.push(t.slice(0, 30));
+        if (t) out.push(t.slice(0, MAX_PHRASE));
       }
     }
-    if (out.length) return out;
   }
-  return defaultPhrases();
+  // 4개보다 적으면 기본 문구로 채운다
+  if (out.length < PHRASE_COUNT){
+    var dp = defaultPhrases();
+    for (var j = 0; j < dp.length && out.length < PHRASE_COUNT; j++){
+      if (out.indexOf(dp[j]) < 0) out.push(dp[j]);
+    }
+  }
+  return out.slice(0, PHRASE_COUNT);
 }
 function loadPresets(){
   var s = readStore();
@@ -1082,6 +1131,17 @@ function saveSettings(){
 
 /* ===== UI 만들기 ===== */
 function buildUI(){
+  // 글자 수 안내 (0 / 30자) — 왜 더 안 써지는지 눈으로 보이게 한다
+  bindCounters();
+
+  // 큰 확인 창 (카톡 등 인앱 브라우저는 window.confirm이 막힘)
+  $('confirmYes').addEventListener('click', function(){ closeConfirm(true); });
+  $('confirmNo').addEventListener('click', function(){ closeConfirm(false); });
+  $('confirmOverlay').addEventListener('click', function(ev){ if (ev.target === this) closeConfirm(false); });
+  document.addEventListener('keydown', function(ev){
+    if (confirmResolve && (ev.key === 'Escape' || ev.key === 'Esc')) closeConfirm(false);
+  });
+
   // 제목 예시 (누르면 제목 + 내용이 함께 채워짐 / 편집 중에는 고치기 화면이 열림)
   renderPresets();
   $('btnEditPresets').addEventListener('click', function(){ setEditMode(!editingPresets); });
@@ -1232,6 +1292,7 @@ function openPhraseEditor(idx){
   phraseIndex = idx;
   $('pheHead').textContent = '문구 고치기 · ' + phrase;
   $('pheText').value = phrase;
+  paintCounters();
   $('phraseEditor').classList.add('show');
   try { $('phraseEditor').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e){}
 }
@@ -1245,7 +1306,7 @@ function savePhraseEditor(){
   if (phraseIndex < 0 || phrases[phraseIndex] == null){ closePhraseEditor(); return; }
   var t = $('pheText').value.replace(/^\s+|\s+$/g, '');
   if (!t){ toast('문구를 적어 주세요.'); return; }
-  phrases[phraseIndex] = t.slice(0, 30);
+  phrases[phraseIndex] = t.slice(0, MAX_PHRASE);
   saveSettings();
   renderPhrases();
   closePhraseEditor();
@@ -1268,6 +1329,7 @@ function openPresetEditor(idx){
   $('peHead').textContent = '예시 고치기 · ' + (p.title || ('예시 ' + (idx + 1)));
   $('peTitle').value = p.title || '';
   $('peBody').value = p.body || '';
+  paintCounters();
   $('presetEditor').classList.add('show');
   try { $('presetEditor').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e){}
 }
@@ -1282,7 +1344,7 @@ function savePresetEditor(){
   var t = $('peTitle').value.replace(/^\s+|\s+$/g, '');
   var b = $('peBody').value.replace(/^\s+|\s+$/g, '');
   if (!t && !b){ toast('제목이나 내용을 적어 주세요.'); return; }
-  presets[editingIndex] = { title: t, body: b };
+  presets[editingIndex] = { title: t.slice(0, MAX_TITLE), body: b };
   saveSettings();
   renderPresets();
   closePresetEditor();
@@ -1290,7 +1352,16 @@ function savePresetEditor(){
 }
 
 function resetAll(){
-  if (!window.confirm('예시·문구와 설정을 처음 상태로 되돌릴까요?\n(저장해 둔 내 안내문은 그대로 남아요)')) return;
+  askConfirm({
+    icon: '🔄',
+    title: '정말 처음 상태로 돌릴까요?',
+    message: '제목 예시와 내용 문구, 로고·테두리 같은 설정이\n처음 상태로 돌아가요.\n지금 쓰고 있는 제목·내용과 저장해 둔 내 안내문은 그대로 남아요.',
+    yes: '네, 되돌릴게요',
+    no: '취소'
+  }).then(function(ok){ if (ok) doResetAll(); });
+}
+
+function doResetAll(){
   presets = defaultPresets();
   phrases = defaultPhrases();
   Object.keys(DEFAULTS).forEach(function(k){ settings[k] = DEFAULTS[k]; });
@@ -1386,11 +1457,96 @@ function loadPreset(idx){
 function deletePreset(idx){
   var s = savedNotices[idx];
   if (!s) return;
-  if (!window.confirm('\'' + (s.title || '안내문') + '\' 저장을 지울까요?')) return;
-  savedNotices.splice(idx, 1);
-  saveSettings();
-  renderSavedList();
-  toast('지웠어요.');
+  askConfirm({
+    icon: '🗑️',
+    title: '이 안내문을 지울까요?',
+    message: '「' + (s.title || '안내문') + '」\n지운 안내문은 되살릴 수 없어요.',
+    yes: '네, 지울게요',
+    no: '그대로 둘게요',
+    danger: true
+  }).then(function(ok){
+    if (!ok) return;
+    savedNotices.splice(idx, 1);
+    saveSettings();
+    renderSavedList();
+    toast('지웠어요.');
+  });
+}
+
+/* ===== 큰 확인 창 =====
+   카톡 같은 인앱 브라우저는 window.confirm()을 막는 경우가 많아
+   화면 안에 큰 확인 창을 직접 그려서 묻는다. */
+var confirmResolve = null;
+
+function askConfirm(opt){
+  opt = opt || {};
+  return new Promise(function(resolve){
+    confirmResolve = resolve;
+    $('confirmIcon').textContent = opt.icon || '❓';
+    $('confirmTitle').textContent = opt.title || '확인해 주세요';
+    $('confirmMsg').textContent = opt.message || '';
+    var yes = $('confirmYes'), no = $('confirmNo');
+    yes.textContent = opt.yes || '네';
+    no.textContent = opt.no || '취소';
+    yes.classList.toggle('danger', !!opt.danger);
+    var ov = $('confirmOverlay');
+    ov.classList.add('show');
+    ov.setAttribute('aria-hidden', 'false');
+    // 실수로 눌리지 않도록 안전한 쪽(취소)에 먼저 초점을 둔다
+    try { $('confirmNo').focus(); } catch (e){}
+  });
+}
+
+function closeConfirm(answer){
+  var ov = $('confirmOverlay');
+  if (!confirmResolve || !ov) return;
+  var fn = confirmResolve;
+  confirmResolve = null;
+  ov.classList.remove('show');
+  ov.setAttribute('aria-hidden', 'true');
+  fn(!!answer);
+}
+
+/* ===== 글자 수 안내 (0 / 30자) ===== */
+var counterPainters = [];
+
+function paintCounters(){
+  for (var i = 0; i < counterPainters.length; i++) counterPainters[i]();
+}
+
+function bindCounter(input, counter, max){
+  if (!input || !counter) return;
+  input.setAttribute('maxlength', String(max));
+  var paint = function(){
+    var n = input.value.length;
+    counter.textContent = n + ' / ' + max + '자' + (n >= max ? ' · 가득 찾어요' : '');
+    counter.classList.toggle('full', n >= max);
+    counter.classList.toggle('over', n > max);
+  };
+  input.addEventListener('input', paint);
+  // 붙여넣은 글이 길면 넘치는 만큼 잘린다는 걸 알려 준다
+  input.addEventListener('paste', function(ev){
+    var data = '';
+    try {
+      var cb = ev.clipboardData || window.clipboardData;
+      if (cb && cb.getData) data = cb.getData('text') || '';
+    } catch (e){ data = ''; }
+    if (!data) return;
+    var start = input.selectionStart, end = input.selectionEnd;
+    var sel = (start != null && end != null && end > start) ? (end - start) : 0;
+    if (input.value.length - sel + data.length > max){
+      toast('붙여넣은 글이 ' + max + '자보다 길어서 넘치는 글자는 잘렸어요.');
+    }
+  });
+  counterPainters.push(paint);
+  paint();
+}
+
+function bindCounters(){
+  bindCounter($('titleInput'), $('titleCount'), MAX_TITLE);
+  bindCounter($('peTitle'), $('peTitleCount'), MAX_TITLE);
+  bindCounter($('pheText'), $('pheTextCount'), MAX_PHRASE);
+  bindCounter($('emphasisInput'), $('emphasisCount'), MAX_EMPH);
 }
 
 /* ===== PNG 저장 ===== */
