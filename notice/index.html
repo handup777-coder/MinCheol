@@ -156,13 +156,13 @@ button{font-family:inherit}
 <body>
 <header class="topbar no-print">
   <h1>📄 뚝딱 안내문</h1>
-  <p>큰 글씨로 A4 안내문을 뚝딱! · 강서 힐스테이트</p>
+  <p>큰 글씨로 A4·A3 안내문을 뚝딱! · 강서 힐스테이트</p>
 </header>
 
 <main class="layout">
   <aside class="preview-pane">
     <div class="preview-box">
-      <div class="preview-label no-print"><b>미리보기</b><span>이 화면 그대로 A4에 인쇄돼요</span></div>
+      <div class="preview-label no-print"><b>미리보기</b><span id="previewPaper">이 화면 그대로 종이에 인쇄돼요</span></div>
       <div class="preview-stage" id="previewStage">
         <div id="scaler">
           <div id="page">
@@ -769,6 +769,9 @@ function render(){
   $('pageRule').textContent = '@page{size:' + rule + ';margin:0}';
   page.style.setProperty('--print-w', mm[0]);
   page.style.setProperty('--print-h', mm[1]);
+  $('btnPrint').textContent = '🖨️ 바로 인쇄 (' + paper + ' ' + (L.portrait ? '세로' : '가로') + ')';
+  var pv = $('previewPaper');
+  if (pv) pv.textContent = paper + ' ' + (L.portrait ? '세로' : '가로') + ' 미리보기';
 
   saveSettings();
   fitPreview();
