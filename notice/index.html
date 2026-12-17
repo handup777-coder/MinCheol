@@ -765,8 +765,9 @@ function applyWoori(el, b){
   var src = key === 'light' ? WOORI.light : WOORI.dark;
   if (mark.getAttribute('data-k') !== key){ mark.src = src; mark.setAttribute('data-k', key); }
   mark.style.display = 'block';
-  mark.style.left = b.woori.x + 'px';
-  mark.style.top = b.woori.y + 'px';
+  /* img.woori의 기준 블록은 position:absolute인 배너 자신이라 배너 기준 좌표로 넣는다 */
+  mark.style.left = (b.woori.x - b.x) + 'px';
+  mark.style.top = (b.woori.y - b.y) + 'px';
   mark.style.width = b.woori.w + 'px';
   mark.style.height = b.woori.h + 'px';
 }
