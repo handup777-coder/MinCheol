@@ -157,7 +157,7 @@ button{font-family:inherit}
 .date-cal-toggle{width:100%;margin-top:8px;justify-content:center}
 .date-cal-toggle[aria-expanded="true"]{background:#f6e7c6;border-color:#c9a44f}
 /* 달력 한 장 — 같은 날 두 번이면 하루, 다른 날 두 번이면 기간 */
-.date-cal-panel{margin-top:10px;padding:8px 8px 10px;border-radius:16px;border:3px solid #c9a44f;background:#fffdf6;scroll-margin-top:24px}
+.date-cal-panel{margin-top:10px;padding:8px 8px 10px;border-radius:16px;border:3px solid #c9a44f;background:#fffdf6}
 .date-cal-panel[hidden]{display:none}
 .cal-head{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;margin-bottom:6px}
 .cal-nav{width:56px;height:56px;padding:0;border-radius:14px;border:3px solid #e2cfa4;background:#fff7e6;color:#5a3a12;font-family:inherit;font-size:30px;font-weight:800;line-height:1;cursor:pointer}
@@ -1490,8 +1490,28 @@ function openCalPanel(){
   panel.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
   renderCal();
-  /* 폰에서는 달력이 화면 밖으로 내려가지 않게 달력 위쪽이 보이도록 맞춘다 */
-  try { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err){}
+  scrollCalIntoView(panel);
+}
+
+/* 달력이 화면 밖으로 내려가지 않게 — 폰에서는 위에 붙박이 미리보기를 가리지 않는 자리에 맞춘다 */
+function scrollCalIntoView(panel){
+  try {
+    requestAnimationFrame(function(){
+      var preview = document.querySelector('.preview-pane');
+      var top = 8;
+      if (preview){
+        var cs = window.getComputedStyle(preview);
+        if (cs.position === 'sticky' && preview.getBoundingClientRect().height){
+          top = Math.max(top, preview.getBoundingClientRect().bottom + 8);
+        }
+      }
+      var r = panel.getBoundingClientRect();
+      if (r.top >= top - 1 && r.bottom <= window.innerHeight) return;  /* 이미 다 보이면 그대로 */
+      var y = r.top + (window.pageYOffset || document.documentElement.scrollTop) - top;
+      if (y < 0) y = 0;
+      try { window.scrollTo({ top: y, behavior: 'smooth' }); } catch (err){ window.scrollTo(0, y); }
+    });
+  } catch (err){}
 }
 
 function closeCalPanel(){
