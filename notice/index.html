@@ -1519,7 +1519,7 @@ function bindCounter(input, counter, max){
   input.setAttribute('maxlength', String(max));
   var paint = function(){
     var n = input.value.length;
-    counter.textContent = n + ' / ' + max + '자' + (n >= max ? ' · 가득 찾어요' : '');
+    counter.textContent = n + ' / ' + max + '자' + (n >= max ? ' · 가득 찼어요' : '');
     counter.classList.toggle('full', n >= max);
     counter.classList.toggle('over', n > max);
   };
