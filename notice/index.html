@@ -333,6 +333,16 @@ button{font-family:inherit}
 .voice-live{margin-top:10px;min-height:66px;padding:10px 12px;border-radius:12px;background:#fff;border:2px dashed #e2b98d;font-size:21px;font-weight:800;color:#1c1a17;line-height:1.4;white-space:pre-wrap;word-break:break-word}
 .voice-live:empty::before{content:'말씀하시면 여기에 받아 적어요';color:#a99d8b;font-weight:700}
 .voice-live.listening{border-color:#d61f1f}
+.voice-live[hidden]{display:none}
+/* 1·2단계 확인 칸 — 들은 글자를 그 자리에서 눌러 고친다 */
+.voice-edit{display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:10px 12px;border-radius:12px;background:#fffdf7;border:2px dashed #d8a463;color:#1c1a17;font-family:inherit;font-weight:800;line-height:1.35;word-break:break-word}
+.voice-edit[hidden]{display:none}
+.voice-edit:focus{outline:none;border-style:solid;border-color:#d61f1f;background:#fff;box-shadow:0 0 0 3px rgba(214,31,31,.13)}
+.voice-edit::placeholder{color:#a99d8b;font-weight:700}
+.voice-edit-title{min-height:64px;font-size:26px;font-weight:900;letter-spacing:-.01em}
+.voice-edit-body{min-height:104px;font-size:22px;resize:vertical;white-space:pre-wrap}
+.voice-edit-hint{margin:6px 2px 0;font-size:15px;font-weight:700;color:#a5814c;line-height:1.3}
+.voice-edit-hint[hidden]{display:none}
 .voice-tip{margin:8px 2px 0;font-size:16px;font-weight:700;color:#7a6d5c;line-height:1.4}
 .voice-actions{display:grid;grid-template-columns:1.3fr 1fr;gap:10px;margin-top:12px}
 .voice-actions.three{grid-template-columns:1fr 1fr}
@@ -352,6 +362,8 @@ button{font-family:inherit}
 @media (max-width:420px){
   .quick-btn{min-height:80px;font-size:24px}
   .voice-step{font-size:23px}
+  .voice-edit-title{font-size:24px}
+  .voice-edit-body{font-size:20px}
   .voice-actions{grid-template-columns:1fr}
 }
 
@@ -454,6 +466,9 @@ button{font-family:inherit}
         <div class="voice-step" id="voiceStep"><span class="mic-dot" id="micDot"></span><span id="voiceStepText">1단계 · 제목을 말씀하세요</span></div>
         <p class="voice-example" id="voiceExample">예) “주차 금지” · “배관 점검” — 짧게 한 마디</p>
         <div class="voice-live" id="voiceLive" aria-live="polite"></div>
+        <input type="text" class="voice-edit voice-edit-title" id="voiceEditTitle" hidden autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="들은 제목 — 눌러서 바로 고치기" placeholder="눌러서 바로 고칠 수 있어요">
+        <textarea class="voice-edit voice-edit-body" id="voiceEditBody" rows="3" hidden spellcheck="false" aria-label="들은 내용 — 눌러서 바로 고치기" placeholder="눌러서 바로 고칠 수 있어요"></textarea>
+        <p class="voice-edit-hint" id="voiceEditHint" hidden>✏️ 눌러서 바로 고칠 수 있어요</p>
         <p class="voice-tip" id="voiceTip">제목을 말하면 바로 2단계로 넘어가요.</p>
         <div class="voice-actions" id="voiceActions">
           <button type="button" class="voice-main" id="btnVoiceMain">👍 내용 말하기</button>
@@ -1551,6 +1566,7 @@ function render(){
   var pv = $('previewPaper');
   if (pv) setPreviewPaper();
   renderWords();      /* 밑줄 그을 말 버튼도 본문과 늘 맞춰 둔다 */
+  syncVoiceEditFields();   /* 말로 쓰기 확인 칸도 제목·본문과 늘 맞춰 둔다 */
   saveSettings();
   fitPreview();
 }
@@ -1864,6 +1880,9 @@ function buildUI(){
   $('btnVoiceThird').addEventListener('click', onVoiceThird);
   $('btnVoiceCue').addEventListener('click', toggleVoiceCue);
   $('btnVoiceClose').addEventListener('click', closeVoice);
+  /* 1·2단계 확인 칸에 바로 타이핑해 오타를 고친다 */
+  $('voiceEditTitle').addEventListener('input', onVoiceEditTitle);
+  $('voiceEditBody').addEventListener('input', onVoiceEditBody);
   $('btnQuickHelp').addEventListener('click', openHelp);
   $('btnHelpClose').addEventListener('click', closeHelp);
   $('helpOverlay').addEventListener('click', function(ev){ if (ev.target === this) closeHelp(); });
@@ -3179,13 +3198,13 @@ function voiceLiveText(){
     return voice.interim ? (voice.titleRaw ? voice.titleRaw + ' ' + voice.interim : voice.interim) : voice.titleRaw;
   }
   if (st === 'title-ask'){
-    return voice.titleRaw ? ('들은 제목 · “' + voice.titleRaw + '”') : '이번에는 제목을 못 들었어요. 지금 제목 그대로 둘게요.';
+    return '';   /* 확인 칸(제목 고치기)이 그 자리에 들어간다 */
   }
   if (st === 'body-listen'){
     return voice.interim ? (voice.bodyRaw ? voice.bodyRaw + ' ' + voice.interim : voice.interim) : voice.bodyRaw;
   }
   if (st === 'body-ask'){
-    return voice.bodyRaw || '이번에는 내용을 못 들었어요. 지금 내용 그대로 둘게요.';
+    return '';   /* 확인 칸(내용 고치기)이 그 자리에 들어간다 */
   }
   return '';
 }
@@ -3212,7 +3231,7 @@ function paintVoice(){
   } else if (st === 'title-ask'){
     step.textContent = '1단계 · 이 제목으로 할까요?';
     ex.textContent = '고칠 제목이면 🔁 제목 다시 말하기를 누르세요.';
-    tip.textContent = '좋으면 👍 내용 말하기를 누르면 2단계로 넘어가요.';
+    tip.textContent = voice.titleRaw ? '좋으면 👍 내용 말하기를 누르면 2단계로 넘어가요.' : '이번에는 제목을 못 들었어요. 아래 칸에 적거나 🔁 제목 다시 말하기를 누르세요.';
     main.textContent = '👍 내용 말하기';
     sub.textContent = '🔁 제목 다시 말하기';
     third.hidden = true;
@@ -3228,7 +3247,7 @@ function paintVoice(){
   } else if (st === 'body-ask'){
     step.textContent = '2단계 · 이 내용으로 할까요?';
     ex.textContent = '다시 말하려면 🔁 내용 다시 말하기를 누르세요.';
-    tip.textContent = '✅ 완료를 누르면 이대로 남아요. 🖨️ 바로 인쇄는 인쇄하고 최근 목록에도 남겨요.';
+    tip.textContent = voice.bodyRaw ? '✅ 완료를 누르면 이대로 남아요. 🖨️ 바로 인쇄는 인쇄하고 방금 뽑은 기록에도 남아요.' : '이번에는 내용을 못 들었어요. 아래 칸에 적거나 🔁 내용 다시 말하기를 누르세요.';
     main.textContent = '✅ 완료';
     sub.textContent = '🖨️ 바로 인쇄';
     third.textContent = '🔁 내용 다시 말하기';
@@ -3265,7 +3284,53 @@ function paintVoice(){
   if (live){
     live.textContent = voiceLiveText();
     live.classList.toggle('listening', micOn);
+    live.hidden = (st === 'title-ask' || st === 'body-ask');   /* 확인 칸이 대신 나온다 */
   }
+  paintVoiceEdit(st);
+}
+
+/* 1·2단계 확인 칸 — 들은 제목·내용을 그 자리에서 눌러 고친다 (고치면 미리보기가 바로 따라온다) */
+function paintVoiceEdit(st){
+  var t = $('voiceEditTitle'), b = $('voiceEditBody'), hint = $('voiceEditHint');
+  var showT = (st === 'title-ask'), showB = (st === 'body-ask');
+  syncVoiceEditFields();
+  if (t) t.hidden = !showT;
+  if (b) b.hidden = !showB;
+  if (hint) hint.hidden = !(showT || showB);
+}
+
+/* 확인 칸의 글은 늘 안내문 제목·본문과 같게 둔다. 지금 그 칸에 커서가 있으면 건드리지 않는다 */
+function syncVoiceEditFields(){
+  if (typeof voice === 'undefined' || !voice) return;
+  var st = voice.state, t = $('voiceEditTitle'), b = $('voiceEditBody');
+  if (t && st === 'title-ask' && document.activeElement !== t) t.value = String(titleText == null ? '' : titleText);
+  if (b && st === 'body-ask' && document.activeElement !== b) b.value = String(bodyText == null ? '' : bodyText);
+}
+
+/* 확인 칸에서 제목을 고치면 안내문 제목·미리보기가 바로 따라온다 */
+function onVoiceEditTitle(){
+  var el = $('voiceEditTitle');
+  if (!el) return;
+  var v = String(el.value == null ? '' : el.value);
+  voice.titleRaw = v;
+  titleText = v;
+  titleInput.value = v;
+  syncTitlePresets();
+  render();
+}
+
+/* 확인 칸에서 내용을 고치면 안내문 본문·밑줄 말·미리보기가 바로 따라온다 */
+function onVoiceEditBody(){
+  var el = $('voiceEditBody');
+  if (!el) return;
+  var v = String(el.value == null ? '' : el.value);
+  voice.bodyRaw = v;
+  bodyText = v;
+  bodyInput.value = v;
+  var s = el.selectionStart, e = el.selectionEnd;
+  caretPos = (typeof s === 'number') ? s : v.length;
+  caretEnd = (typeof e === 'number') ? e : caretPos;
+  render();
 }
 
 function showVoiceUnsupported(){
