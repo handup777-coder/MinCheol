@@ -1445,8 +1445,9 @@ function insertDateText(txt){
   var atEnd = (e >= val.length) && !after;
 
   if (atEnd){
-    /* 본문 맨 끝에 붙일 때는 줄을 바꿔 넣어 앞 글자와 섞이지 않게 한다 */
-    if (before && !/\n$/.test(before)) pre = '\n';
+    /* 본문 맨 끝에 붙일 때는 줄을 바꿔 넣어 앞 글자와 섞이지 않게 한다
+       (끝이 이미 공백·줄바꿈이면 그 자리에 그대로 붙인다 — 예: "공사 기간 : ") */
+    if (before && !/\s$/.test(before)) pre = '\n';
   } else {
     /* 글 중간이면 그 자리에 그대로 — 바로 붙는 글자에만 한 칸씩 띄운다 */
     if (before && !/\s$/.test(before)) pre = ' ';
