@@ -57,6 +57,7 @@ button{font-family:inherit}
 .preset-hint{display:none;margin:12px 2px 0;font-size:18px;line-height:1.4;font-weight:800;color:#7a2220;background:#fff4e8;border:2px dashed #e0a86a;border-radius:12px;padding:10px 12px}
 .preset-hint.show{display:block}
 .preset-grid.editing .preset{border-style:dashed;border-color:#c08a00;background:#fffbeb}
+.preset-grid.editing .preset.active{background:var(--wine);border-color:var(--wine-dark);color:#fff}
 .preset-grid.editing .preset::after{content:' ✏️';font-size:16px}
 .preset-editor{display:none;margin-top:12px;padding:14px;border:3px solid #e2cfa4;border-radius:16px;background:#fffdf6}
 .preset-editor.show{display:block}
@@ -176,8 +177,8 @@ button{font-family:inherit}
   /* 미리보기를 화면 위에 붙박이로 — 내용을 고치는 동안에도 바로 위에서 바뀐다 */
   .preview-pane{position:sticky;top:0;z-index:60;margin:0 -12px;padding:8px 12px 9px;background:var(--bg);box-shadow:0 6px 14px rgba(60,40,20,.14)}
   .preview-box{padding:6px;border-radius:14px}
-  .preview-label{font-size:15px;padding:0 4px 5px}
-  .preview-label span{font-size:13px}
+  .preview-label{font-size:14px;padding:0 4px 4px}
+  .preview-label span{font-size:12px}
   .preview-tip{display:none}
   .topbar{padding:10px 14px 9px}
   .topbar h1{font-size:24px}
@@ -1092,7 +1093,7 @@ function fitPreview(){
   if (narrow){
     /* 휴대폰: 위에 붙박이인 미리보기 — 화면 위 1/3 안쪽만 쓴다.
        키보드가 올라오면 보이는 높이(vh)가 줄어 미리보기도 함께 작아진다. */
-    maxH = Math.max(96, Math.min(vh * 0.29, 260));
+    maxH = Math.max(96, Math.min(vh * 0.27, 250));
   } else {
     maxH = Math.max(360, window.innerHeight - 190);
   }
