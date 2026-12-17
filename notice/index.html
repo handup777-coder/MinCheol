@@ -76,6 +76,9 @@ button{font-family:inherit}
 .chip:active{transform:scale(.98)}
 .chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chip.small{min-height:48px;font-size:18px;padding:6px 16px}
+.chip-grid.editing .chip{border-style:dashed;border-color:#c08a00;background:#fffbeb}
+.chip-grid.editing .chip::after{content:' ✏️';font-size:16px}
+.preset-tools.one{grid-template-columns:1fr}
 
 .banner-block{border:3px solid #e1d7c4;border-radius:16px;padding:10px;background:#fbf8f2;margin-bottom:10px}
 .banner-block.dim{background:#f4efe5}
@@ -227,6 +230,19 @@ button{font-family:inherit}
       <h2><span class="stepnum">2</span> 내용 입력</h2>
       <textarea id="bodyInput" class="big-textarea" rows="4" placeholder="여기에 큰 글씨로 들어갈 내용을 적으세요"></textarea>
       <div class="chip-grid" id="phraseChips"></div>
+      <div class="preset-tools one">
+        <button type="button" class="tool-btn" id="btnEditPhrases">✏️ 문구 편집</button>
+      </div>
+      <p class="preset-hint" id="phraseHint">고칠 문구를 눌러 주세요.<br>문구를 바꾸고 <b>저장</b>을 누르면 이 기기에만 저장돼요.</p>
+      <div class="preset-editor" id="phraseEditor">
+        <div class="pe-head" id="pheHead">문구 고치기</div>
+        <label class="field-label" for="pheText">문구</label>
+        <input id="pheText" class="big-input" type="text" maxlength="30" placeholder="예: 배관 누수 작업 예정" autocomplete="off">
+        <div class="pe-actions">
+          <button type="button" class="pe-save" id="pheSave">✔ 저장</button>
+          <button type="button" class="pe-cancel" id="pheCancel">취소</button>
+        </div>
+      </div>
       <div class="sub-head">파란 글씨로 강조하기 <small>(선택)</small></div>
       <input id="emphasisInput" class="big-input emph-input" type="text" maxlength="40" placeholder="예: 복구 작업중" autocomplete="off">
       <p class="input-hint">내용에 <b>[단어]</b>처럼 대괄호로 감싸도 파란 글씨가 돼요. 여러 단어는 쉼표로 구분해요.</p>
@@ -329,7 +345,8 @@ var DEFAULT_PRESETS = [
   { title: '주차 금지',   body: '배관 작업으로\n[이동 주차] 부탁드립니다.' },
   { title: '출입 금지',   body: '' }
 ];
-var PHRASES = ['배관 누수 작업 예정', '타일 양생 중', '이동 주차 부탁드립니다', '미끄럼 주의', '정화조 청소 작업', '소방 배관 점검'];
+/* 내용 빠른 문구 4개 (이 기기에서 고칠 수 있다) */
+var DEFAULT_PHRASES = ['배관 누수 작업 예정', '이동 주차 부탁드립니다', '승강기 점검 중', '미끄럼 주의'];
 var STORAGE_KEY = 'ddakddak_notice_settings_v1';
 
 /* 기본값: 상단 와인 로고 + 하단 골드 로고 + 갈색 이중 테두리 (원본 양식) */
@@ -337,8 +354,11 @@ var DEFAULTS = { topLogo: true, bottomLogo: true, topStyle: 'wine', bottomStyle:
 var settings = loadSettings();
 var savedNotices = loadSavedList();
 var presets = loadPresets();
+var phrases = loadPhrases();
 var editingPresets = false;
 var editingIndex = -1;
+var editingPhrases = false;
+var phraseIndex = -1;
 var lastText = loadLastText();
 var titleText  = lastText ? lastText.title    : '누수 주의';
 var bodyText   = lastText ? lastText.body     : '현재 [복구 작업중] 입니다.\n다소 불편하시더라도 양해바랍니다.';
@@ -1016,6 +1036,23 @@ function loadSavedList(){
 function defaultPresets(){
   return DEFAULT_PRESETS.map(function(p){ return { title: p.title, body: p.body }; });
 }
+function defaultPhrases(){ return DEFAULT_PHRASES.slice(); }
+function loadPhrases(){
+  var s = readStore();
+  var raw = s.phrases;
+  if (raw && raw.length){
+    var out = [];
+    for (var i = 0; i < raw.length && out.length < 8; i++){
+      var x = raw[i];
+      if (typeof x === 'string'){
+        var t = x.replace(/^\s+|\s+$/g, '');
+        if (t) out.push(t.slice(0, 30));
+      }
+    }
+    if (out.length) return out;
+  }
+  return defaultPhrases();
+}
 function loadPresets(){
   var s = readStore();
   var raw = s.presets;
@@ -1038,6 +1075,7 @@ function saveSettings(){
     data.last = { title: titleText, body: bodyText, emphasis: emphasisText };
     data.saved = savedNotices.slice(0, 5);
     data.presets = presets;
+    data.phrases = phrases;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch (e){}
 }
@@ -1051,19 +1089,11 @@ function buildUI(){
   $('peSave').addEventListener('click', savePresetEditor);
   $('peCancel').addEventListener('click', function(){ closePresetEditor(); });
 
-  // 내용 빠른 문구
-  var pc = $('phraseChips');
-  PHRASES.forEach(function(phrase){
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'chip'; b.textContent = '+ ' + phrase;
-    b.addEventListener('click', function(){
-      var cur = bodyInput.value.replace(/\s+$/, '');
-      bodyInput.value = cur ? (cur + '\n' + phrase) : phrase;
-      bodyText = bodyInput.value;
-      render();
-    });
-    pc.appendChild(b);
-  });
+  // 내용 빠른 문구 (누르면 본문에 넣기 / 편집 중에는 고치기 화면이 열림)
+  renderPhrases();
+  $('btnEditPhrases').addEventListener('click', function(){ setPhraseEditMode(!editingPhrases); });
+  $('pheSave').addEventListener('click', savePhraseEditor);
+  $('pheCancel').addEventListener('click', function(){ closePhraseEditor(); });
 
   // 로고 썸네일
   Array.prototype.forEach.call(document.querySelectorAll('img[data-thumb]'), function(img){
@@ -1167,6 +1197,61 @@ function renderPresets(){
   syncTitlePresets();
 }
 
+/* ===== 내용 빠른 문구 그리기 · 편집 ===== */
+function renderPhrases(){
+  var pc = $('phraseChips');
+  pc.innerHTML = '';
+  pc.classList.toggle('editing', editingPhrases);
+  phrases.forEach(function(phrase, idx){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip';
+    b.textContent = (editingPhrases ? '' : '+ ') + phrase;
+    b.addEventListener('click', function(){
+      if (editingPhrases){ openPhraseEditor(idx); return; }
+      var cur = bodyInput.value.replace(/\s+$/, '');
+      bodyInput.value = cur ? (cur + '\n' + phrase) : phrase;
+      bodyText = bodyInput.value;
+      render();
+    });
+    pc.appendChild(b);
+  });
+}
+
+function setPhraseEditMode(on){
+  editingPhrases = !!on;
+  $('btnEditPhrases').classList.toggle('active', editingPhrases);
+  $('btnEditPhrases').textContent = editingPhrases ? '✔ 편집 끝내기' : '✏️ 문구 편집';
+  $('phraseHint').classList.toggle('show', editingPhrases);
+  if (!editingPhrases) closePhraseEditor();
+  renderPhrases();
+}
+
+function openPhraseEditor(idx){
+  var phrase = phrases[idx];
+  if (phrase == null) return;
+  phraseIndex = idx;
+  $('pheHead').textContent = '문구 고치기 · ' + phrase;
+  $('pheText').value = phrase;
+  $('phraseEditor').classList.add('show');
+  try { $('phraseEditor').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e){}
+}
+
+function closePhraseEditor(){
+  phraseIndex = -1;
+  $('phraseEditor').classList.remove('show');
+}
+
+function savePhraseEditor(){
+  if (phraseIndex < 0 || phrases[phraseIndex] == null){ closePhraseEditor(); return; }
+  var t = $('pheText').value.replace(/^\s+|\s+$/g, '');
+  if (!t){ toast('문구를 적어 주세요.'); return; }
+  phrases[phraseIndex] = t.slice(0, 30);
+  saveSettings();
+  renderPhrases();
+  closePhraseEditor();
+  toast('문구를 저장했어요.');
+}
+
 function setEditMode(on){
   editingPresets = !!on;
   $('titlePresets').classList.toggle('editing', editingPresets);
@@ -1205,11 +1290,13 @@ function savePresetEditor(){
 }
 
 function resetAll(){
-  if (!window.confirm('예시와 설정을 처음 상태로 되돌릴까요?\n(저장해 둔 내 안내문은 그대로 남아요)')) return;
+  if (!window.confirm('예시·문구와 설정을 처음 상태로 되돌릴까요?\n(저장해 둔 내 안내문은 그대로 남아요)')) return;
   presets = defaultPresets();
+  phrases = defaultPhrases();
   Object.keys(DEFAULTS).forEach(function(k){ settings[k] = DEFAULTS[k]; });
   saveSettings();
   setEditMode(false);
+  setPhraseEditMode(false);
   renderPresets();
   syncSettingsUI();
   render();
