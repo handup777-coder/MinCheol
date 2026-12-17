@@ -88,6 +88,8 @@ button{font-family:inherit}
 .paper-sample{display:block;flex:none;background:#fff;border:2px solid #9a8f7f}
 .paper-portrait{width:34px;height:46px}
 .paper-landscape{width:46px;height:34px}
+.paper-a4{width:28px;height:38px}
+.paper-a3{width:38px;height:50px}
 
 .save-help{margin:-4px 0 12px;font-size:17px;color:#6b5f50;font-weight:700;line-height:1.4}
 .saved-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
@@ -227,10 +229,15 @@ button{font-family:inherit}
         <button type="button" class="border-btn" data-border="double"><span class="border-sample sample-double"></span><span>갈색 이중 테두리</span></button>
         <button type="button" class="border-btn" data-border="red"><span class="border-sample sample-red"></span><span>빨간 테두리</span></button>
       </div>
+      <div class="sub-head">종이 크기</div>
+      <div class="toggle-row">
+        <button type="button" class="border-btn" data-paper="A4"><span class="paper-sample paper-a4"></span><span>A4 (보통)</span></button>
+        <button type="button" class="border-btn" data-paper="A3"><span class="paper-sample paper-a3"></span><span>A3 (큰 공고문)</span></button>
+      </div>
       <div class="sub-head">종이 방향</div>
       <div class="toggle-row">
-        <button type="button" class="border-btn" data-orient="portrait"><span class="paper-sample paper-portrait"></span><span>A4 세로</span></button>
-        <button type="button" class="border-btn" data-orient="landscape"><span class="paper-sample paper-landscape"></span><span>A4 가로</span></button>
+        <button type="button" class="border-btn" data-orient="portrait"><span class="paper-sample paper-portrait"></span><span>세로</span></button>
+        <button type="button" class="border-btn" data-orient="landscape"><span class="paper-sample paper-landscape"></span><span>가로</span></button>
       </div>
     </section>
 
@@ -288,7 +295,7 @@ var PHRASES = ['배관 누수 작업 예정', '타일 양생 중', '이동 주�
 var STORAGE_KEY = 'ddakddak_notice_settings_v1';
 
 /* 기본값: 상단 와인 로고 + 하단 골드 로고 + 갈색 이중 테두리 (원본 양식) */
-var DEFAULTS = { topLogo: true, bottomLogo: true, topStyle: 'wine', bottomStyle: 'gold', border: 'double', orientation: 'portrait' };
+var DEFAULTS = { topLogo: true, bottomLogo: true, topStyle: 'wine', bottomStyle: 'gold', border: 'double', orientation: 'portrait', paper: 'A4' };
 var settings = loadSettings();
 var savedNotices = loadSavedList();
 var lastText = loadLastText();
@@ -631,8 +638,31 @@ function computeLayout(){
   if (title){ title.top = y; y += titleH + (body ? gapTB : 0); }
   if (body){ body.top = y; }
 
-  return { W: W, H: H, box: box, cx: cx, cy: cy, cw: cw, ch: ch, topB: topB, botB: botB,
-           title: title, body: body, footer: footer, portrait: portrait };
+  var out = { W: W, H: H, box: box, cx: cx, cy: cy, cw: cw, ch: ch, topB: topB, botB: botB,
+              title: title, body: body, footer: footer, portrait: portrait, k: 1 };
+  // A3는 A4 대비 √2 배 (종이 전체를 같은 비율로 키운다)
+  if (settings.paper === 'A3') scaleLayout(out, Math.SQRT2);
+  return out;
+}
+
+function scaleLayout(L, k){
+  L.k = k;
+  L.W = Math.round(L.W * k); L.H = Math.round(L.H * k);
+  var bx = L.box;
+  bx.x = Math.round(bx.x * k); bx.y = Math.round(bx.y * k); bx.w = Math.round(bx.w * k); bx.h = Math.round(bx.h * k);
+  L.cx = Math.round(L.cx * k); L.cy = Math.round(L.cy * k); L.cw = Math.round(L.cw * k); L.ch = Math.round(L.ch * k);
+  [L.topB, L.botB].forEach(function(bn){
+    if (!bn) return;
+    bn.x = Math.round(bn.x * k); bn.y = Math.round(bn.y * k); bn.w = Math.round(bn.w * k); bn.h = Math.round(bn.h * k);
+    bn.imgW = Math.round(bn.imgW * k); bn.imgH = Math.round(bn.imgH * k);
+  });
+  if (L.title){ L.title.size = Math.round(L.title.size * k); L.title.lineH = Math.round(L.title.lineH * k); L.title.top = Math.round(L.title.top * k); }
+  if (L.body){
+    L.body.size = Math.round(L.body.size * k); L.body.lineH = Math.round(L.body.lineH * k); L.body.top = Math.round(L.body.top * k);
+    for (var i = 0; i < L.body.lines.length; i++) L.body.lines[i].width = L.body.lines[i].width * k;
+  }
+  if (L.footer){ L.footer.size = Math.round(L.footer.size * k); L.footer.lineH = Math.round(L.footer.lineH * k); L.footer.top = Math.round(L.footer.top * k); }
+  return L;
 }
 
 var L = null;
@@ -702,18 +732,20 @@ function render(){
   page.style.width = L.W + 'px';
   page.style.height = L.H + 'px';
 
+  var k = L.k;
   frame.style.left = L.box.x + 'px'; frame.style.top = L.box.y + 'px';
   frame.style.width = L.box.w + 'px'; frame.style.height = L.box.h + 'px';
   if (settings.border === 'double'){
-    frame.style.border = '7px solid ' + COLORS.burgundyBorder;
+    frame.style.border = (7 * k) + 'px solid ' + COLORS.burgundyBorder;
     frameInner.style.display = 'block';
     frameInner.style.borderColor = COLORS.redBorder;
-    frameInner.style.left = (L.box.x + 11) + 'px';
-    frameInner.style.top = (L.box.y + 11) + 'px';
-    frameInner.style.width = (L.box.w - 22) + 'px';
-    frameInner.style.height = (L.box.h - 22) + 'px';
+    frameInner.style.borderWidth = (2.5 * k) + 'px';
+    frameInner.style.left = Math.round(L.box.x + 11 * k) + 'px';
+    frameInner.style.top = Math.round(L.box.y + 11 * k) + 'px';
+    frameInner.style.width = Math.round(L.box.w - 22 * k) + 'px';
+    frameInner.style.height = Math.round(L.box.h - 22 * k) + 'px';
   } else {
-    frame.style.border = '7px solid ' + COLORS.redBorder;
+    frame.style.border = (7 * k) + 'px solid ' + COLORS.redBorder;
     frameInner.style.display = 'none';
   }
 
@@ -729,10 +761,14 @@ function render(){
   if (L.footer){ pFooter.style.display = 'block'; renderPlainBlock(pFooter, L.footer); }
   else { pFooter.style.display = 'none'; pFooter.innerHTML = ''; }
 
-  var rule = L.portrait ? 'A4 portrait' : 'A4 landscape';
+  var paper = settings.paper === 'A3' ? 'A3' : 'A4';
+  var rule = paper + (L.portrait ? ' portrait' : ' landscape');
+  var mm = paper === 'A3'
+    ? (L.portrait ? ['297mm', '420mm'] : ['420mm', '297mm'])
+    : (L.portrait ? ['210mm', '297mm'] : ['297mm', '210mm']);
   $('pageRule').textContent = '@page{size:' + rule + ';margin:0}';
-  page.style.setProperty('--print-w', L.portrait ? '210mm' : '297mm');
-  page.style.setProperty('--print-h', L.portrait ? '297mm' : '210mm');
+  page.style.setProperty('--print-w', mm[0]);
+  page.style.setProperty('--print-h', mm[1]);
 
   saveSettings();
   fitPreview();
@@ -770,6 +806,7 @@ function loadSettings(){
   if (LOGO_KEYS.indexOf(out.bottomStyle) < 0) out.bottomStyle = DEFAULTS.bottomStyle;
   if (out.border !== 'red' && out.border !== 'double') out.border = DEFAULTS.border;
   if (out.orientation !== 'portrait' && out.orientation !== 'landscape') out.orientation = DEFAULTS.orientation;
+  if (out.paper !== 'A4' && out.paper !== 'A3') out.paper = DEFAULTS.paper;
   out.topLogo = !!out.topLogo;
   out.bottomLogo = !!out.bottomLogo;
   return out;
@@ -888,6 +925,12 @@ function buildUI(){
       settings.orientation = b.getAttribute('data-orient'); syncSettingsUI(); render();
     });
   });
+  // 종이 크기 (A4 / A3)
+  Array.prototype.forEach.call(document.querySelectorAll('[data-paper]'), function(b){
+    b.addEventListener('click', function(){
+      settings.paper = b.getAttribute('data-paper'); syncSettingsUI(); render();
+    });
+  });
 
   // 입력
   titleInput.addEventListener('input', function(){
@@ -947,6 +990,9 @@ function syncSettingsUI(){
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-orient]'), function(el){
     el.classList.toggle('active', el.getAttribute('data-orient') === settings.orientation);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-paper]'), function(el){
+    el.classList.toggle('active', el.getAttribute('data-paper') === settings.paper);
   });
 }
 
@@ -1039,15 +1085,16 @@ function drawToCanvas(scale){
   ctx.scale(scale, scale);
 
   // 테두리
+  var kk = LL.k || 1;
   var bx = LL.box.x, by = LL.box.y, bw = LL.box.w, bh = LL.box.h;
   if (settings.border === 'double'){
     ctx.strokeStyle = COLORS.burgundyBorder;
-    ctx.lineWidth = 7;   ctx.strokeRect(bx + 3.5, by + 3.5, bw - 7, bh - 7);
+    ctx.lineWidth = 7 * kk;   ctx.strokeRect(bx + 3.5 * kk, by + 3.5 * kk, bw - 7 * kk, bh - 7 * kk);
     ctx.strokeStyle = COLORS.redBorder;
-    ctx.lineWidth = 2.5; ctx.strokeRect(bx + 12.25, by + 12.25, bw - 24.5, bh - 24.5);
+    ctx.lineWidth = 2.5 * kk; ctx.strokeRect(bx + 12.25 * kk, by + 12.25 * kk, bw - 24.5 * kk, bh - 24.5 * kk);
   } else {
     ctx.strokeStyle = COLORS.redBorder;
-    ctx.lineWidth = 7; ctx.strokeRect(bx + 3.5, by + 3.5, bw - 7, bh - 7);
+    ctx.lineWidth = 7 * kk; ctx.strokeRect(bx + 3.5 * kk, by + 3.5 * kk, bw - 7 * kk, bh - 7 * kk);
   }
 
   // 로고 배너
@@ -1116,7 +1163,8 @@ function canvasToBlob(cv){
 }
 
 function makePngBlob(){
-  return imgLoadPromise.then(function(){ return canvasToBlob(drawToCanvas(3)); });
+  var exportScale = settings.paper === 'A3' ? 2.5 : 3;
+  return imgLoadPromise.then(function(){ return canvasToBlob(drawToCanvas(exportScale)); });
 }
 
 function downloadBlob(blob, filename){
