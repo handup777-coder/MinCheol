@@ -157,6 +157,21 @@ button{font-family:inherit}
 .date-custom{display:flex;align-items:center;gap:10px;margin-top:8px;min-height:64px;padding:4px 12px;border-radius:14px;border:3px solid #e2cfa4;background:#fffdf6;cursor:pointer}
 .date-custom span{font-size:19px;font-weight:800;color:#5a3a12;flex:none;white-space:nowrap}
 .date-custom input[type="date"]{flex:1;min-width:0;min-height:52px;padding:0 2px;border:none;background:transparent;color:#5a3a12;font-family:inherit;font-size:20px;font-weight:800;cursor:pointer}
+/* 기간(시작~끝) 넣기 */
+.date-range-toggle{width:100%;margin-top:8px;justify-content:center}
+.date-range-toggle[aria-expanded="true"]{background:#f6e7c6;border-color:#c9a44f}
+.date-range-panel{margin-top:8px;padding:10px;border-radius:14px;border:3px dashed #e2cfa4;background:#fffdf6}
+.date-range-panel[hidden]{display:none}
+.date-range-row{display:grid;grid-template-columns:1fr;gap:8px}
+.date-range-row .date-custom{margin-top:0;min-height:58px;padding:4px 10px}
+.date-range-row .date-custom span{font-size:18px;min-width:34px}
+.date-range-row .date-custom input[type="date"]{font-size:19px;min-height:48px}
+@media (min-width:560px){.date-range-row{grid-template-columns:1fr 1fr}}
+.date-range-insert{width:100%;margin-top:8px;background:#5a3a12;border-color:#5a3a12;color:#fff8ea}
+.date-range-msg{margin:8px 2px 0;font-size:15px;font-weight:800;color:#b45309;line-height:1.35}
+.date-range-msg[hidden]{display:none}
+.date-hint{margin:10px 2px 0;font-size:15px;font-weight:700;color:#8a7d6c;line-height:1.4}
+.date-hint b{color:#5a3a12}
 
 /* ===== 모양·종이 접어두기 ===== */
 .shape-card{padding:0;overflow:hidden}
@@ -291,6 +306,22 @@ button{font-family:inherit}
           <span>📅 다른 날짜</span>
           <input type="date" id="datePicker" aria-label="다른 날짜 골라 넣기" autocomplete="off">
         </label>
+        <button type="button" class="date-btn date-range-toggle" id="btnRangeToggle" aria-expanded="false" aria-controls="rangePanel">📅 기간 넣기 (시작~끝)</button>
+        <div class="date-range-panel" id="rangePanel" hidden>
+          <div class="date-range-row">
+            <label class="date-custom">
+              <span>시작</span>
+              <input type="date" id="rangeStart" aria-label="기간 시작 날짜" autocomplete="off">
+            </label>
+            <label class="date-custom">
+              <span>끝</span>
+              <input type="date" id="rangeEnd" aria-label="기간 끝 날짜" autocomplete="off">
+            </label>
+          </div>
+          <button type="button" class="date-btn date-range-insert" id="btnRangeInsert">✔ 이 기간 넣기</button>
+          <p class="date-range-msg" id="rangeMsg" hidden></p>
+        </div>
+        <p class="date-hint" id="dateHint">글 중간에 커서를 두고 누르면 그 자리에 들어가요.</p>
       </div>
       <div class="chip-grid" id="phraseChips"></div>
       <p class="preset-hint" id="phraseHint">고칠 문구를 눌러 주세요.<br>문구를 바꾸고 <b>저장</b>을 누르면 이 기기에만 저장돼요.</p>
@@ -494,6 +525,7 @@ var pTitle = $('pTitle'), pBody = $('pBody');
 var titleInput = $('titleInput'), bodyInput = $('bodyInput'), emphasisInput = $('emphasisInput');
 var toastTimer = null;
 var caretPos = null;   /* 본문에서 마지막으로 둔 커서 자리 — 날짜는 그 자리에 들어간다 */
+var caretEnd = null;   /* 커서를 드래그해 골라 둔 끝 자리 (고른 글자가 있으면 그 글자를 날짜로 바꾼다) */
 
 /* ===== 이미지 미리 로드 ===== */
 var LOGO_IMGS = {};
@@ -1315,12 +1347,17 @@ function buildUI(){
     render();
   });
 
-  /* 본문 커서 자리 기억 (날짜를 커서 자리에 넣기 위해) */
-  ['click', 'keyup', 'select', 'focus', 'blur', 'touchend'].forEach(function(ev){
+  /* 본문 커서 자리 기억 (날짜를 커서 자리에 넣기 위해)
+     버튼·달력을 누르면 본문이 초점을 잃으므로, 초점이 떠나기 전 마지막 자리를 여러 사건에서 모아 둔다 */
+  ['input', 'keyup', 'mouseup', 'pointerup', 'click', 'select', 'touchend', 'focus', 'blur'].forEach(function(ev){
     bodyInput.addEventListener(ev, trackCaret);
   });
+  /* 키보드·손가락으로 커서를 옮기는 순간마다 자리 갱신 (본문에 초점이 있을 때만) */
+  document.addEventListener('selectionchange', function(){
+    if (document.activeElement === bodyInput) trackCaret();
+  });
 
-  /* 날짜 넣기 — 오늘 / 내일 / 달력에서 고르기 (저절로 들어가는 날짜는 없다) */
+  /* 날짜 넣기 — 오늘 / 내일 / 달력에서 고르기 / 기간(시작~끝) (저절로 들어가는 날짜는 없다) */
   $('btnDateToday').addEventListener('click', function(){ insertDateText(koreanDate(new Date())); });
   $('btnDateTomorrow').addEventListener('click', function(){
     var d = new Date();
@@ -1328,6 +1365,10 @@ function buildUI(){
     insertDateText(koreanDate(d));
   });
   $('datePicker').addEventListener('change', onDatePicked);
+  $('btnRangeToggle').addEventListener('click', toggleRangePanel);
+  $('rangeStart').addEventListener('change', onRangeStartPicked);
+  $('rangeEnd').addEventListener('change', onRangeEndPicked);
+  $('btnRangeInsert').addEventListener('click', insertRangeText);
 
   /* 모양·종이 접기 (처음엔 접힌 채로 — 1·2·3단계만 보이게) */
   var shapeToggle = $('btnShapeToggle'), shapePanel = $('shapePanel');
@@ -1354,7 +1395,7 @@ function syncTitlePresets(){
   });
 }
 
-/* ===== 날짜 넣기 (오늘 · 내일 · 달력) ===== */
+/* ===== 날짜 넣기 (오늘 · 내일 · 달력 · 기간) ===== */
 var lastPickedDate = '';
 
 function koreanDate(d){
@@ -1362,37 +1403,133 @@ function koreanDate(d){
   return (d.getMonth() + 1) + '월 ' + d.getDate() + '일(' + wd[d.getDay()] + ')';
 }
 
-function trackCaret(){
-  var s = bodyInput.selectionStart;
-  if (typeof s === 'number' && s >= 0 && s <= bodyInput.value.length) caretPos = s;
+function koreanRange(a, b){
+  return koreanDate(a) + ' ~ ' + koreanDate(b);
 }
 
+/* YYYY-MM-DD 칸에 적힌 진짜 날짜만 읽는다 (엉뚱한 값은 null) */
+function parseISODate(v){
+  if (!v) return null;
+  var p = String(v).split('-');
+  if (p.length !== 3) return null;
+  var y = Number(p[0]), mo = Number(p[1]), dy = Number(p[2]);
+  var d = new Date(y, mo - 1, dy);
+  if (isNaN(d.getTime()) || d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== dy) return null;
+  return d;
+}
+
+function isoDate(d){
+  var m = d.getMonth() + 1, day = d.getDate();
+  return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+}
+
+function trackCaret(ev){
+  var s = bodyInput.selectionStart, e = bodyInput.selectionEnd;
+  var len = bodyInput.value.length;
+  if (typeof s !== 'number' || s < 0 || s > len) return;
+  /* 초점을 잃은 뒤 브라우저가 0을 돌려주는 경우가 있어, 그 0은 무시한다 (누를 때 이미 자리를 기억해 둔다) */
+  if (ev && ev.type === 'blur' && s === 0 && e === 0 && len > 0) return;
+  caretPos = s;
+  caretEnd = (typeof e === 'number' && e >= s && e <= len) ? e : s;
+}
+
+/* 커서 자리에 날짜를 끼워 넣는다 — 글 중간이면 그 자리에, 맨 끝이면 줄을 바꿔서 */
 function insertDateText(txt){
   var val = bodyInput.value;
-  var pos = (caretPos === null || caretPos < 0 || caretPos > val.length) ? val.length : caretPos;
-  var before = val.slice(0, pos), after = val.slice(pos);
-  var add = txt;
-  /* 본문 끝에 붙일 때는 줄을 바꿔 넣어 앞 글자와 섞이지 않게 한다 */
-  if (pos === val.length && before && before.charAt(before.length - 1) !== '\n') add = '\n' + txt;
+  var s = caretPos, e = caretEnd;
+  if (typeof s !== 'number' || s < 0 || s > val.length){ s = val.length; e = val.length; }
+  if (typeof e !== 'number' || e < s || e > val.length) e = s;
+
+  var before = val.slice(0, s), after = val.slice(e);
+  var pre = '', post = '';
+  var atEnd = (e >= val.length) && !after;
+
+  if (atEnd){
+    /* 본문 맨 끝에 붙일 때는 줄을 바꿔 넣어 앞 글자와 섞이지 않게 한다 */
+    if (before && !/\n$/.test(before)) pre = '\n';
+  } else {
+    /* 글 중간이면 그 자리에 그대로 — 바로 붙는 글자에만 한 칸씩 띄운다 */
+    if (before && !/\s$/.test(before)) pre = ' ';
+    if (after && !/^\s/.test(after)) post = ' ';
+  }
+
+  var add = pre + txt + post;
   bodyInput.value = before + add + after;
   bodyText = bodyInput.value;
-  caretPos = (before + add).length;
-  try { bodyInput.setSelectionRange(caretPos, caretPos); } catch (e){}
+
+  /* 넣은 날짜 바로 뒤에 커서를 둔다 */
+  var c = s + add.length;
+  caretPos = c; caretEnd = c;
+  try { bodyInput.setSelectionRange(c, c); } catch (err){}
   render();
   toast(txt + ' 넣었어요.');
 }
 
 function onDatePicked(){
-  var v = this.value;
-  if (!v || v === lastPickedDate) return;
-  var p = v.split('-');
-  if (p.length !== 3) return;
-  var y = Number(p[0]), mo = Number(p[1]), dy = Number(p[2]);
-  var d = new Date(y, mo - 1, dy);
-  /* 달력에서 고른 진짜 날짜만 넣는다 (칸에 엉뚱하게 적힌 값은 무시) */
-  if (isNaN(d.getTime()) || d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== dy) return;
-  lastPickedDate = v;
+  var d = parseISODate(this.value);
+  if (!d) return;
+  /* 달력에서 고른 진짜 날짜만 넣는다 (같은 날짜를 다시 골라도 또 넣을 수 있게 값은 비운다) */
+  lastPickedDate = this.value;
   insertDateText(koreanDate(d));
+  this.value = '';
+}
+
+/* ===== 기간(시작~끝) 넣기 ===== */
+function rangeMsg(msg){
+  var el = $('rangeMsg');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.hidden = !msg;
+}
+
+/* 기간 칸을 연다 — 처음 열 때는 오늘로 채워 두고, 시작일만 바꾸면 끝 날짜가 따라온다 */
+function toggleRangePanel(){
+  var panel = $('rangePanel'), btn = $('btnRangeToggle');
+  var open = panel.hidden;
+  panel.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open){
+    var st = $('rangeStart'), en = $('rangeEnd');
+    var today = isoDate(new Date());
+    if (!parseISODate(st.value)) st.value = today;
+    if (!parseISODate(en.value)) en.value = st.value;
+    rangeMsg('');
+  }
+}
+
+function onRangeStartPicked(){
+  var st = parseISODate($('rangeStart').value), en = parseISODate($('rangeEnd').value);
+  rangeMsg('');
+  if (!st) return;
+  /* 끝 날짜가 비었거나 시작일보다 빠르면 시작일에 맞춰 둔다 */
+  if (!en || en.getTime() < st.getTime()) $('rangeEnd').value = $('rangeStart').value;
+}
+
+function onRangeEndPicked(){
+  var st = parseISODate($('rangeStart').value), en = parseISODate($('rangeEnd').value);
+  rangeMsg('');
+  if (!en) return;
+  if (!st){ $('rangeStart').value = $('rangeEnd').value; return; }
+  if (en.getTime() < st.getTime()){
+    rangeMsg('끝 날짜가 시작일보다 빨라서, 시작일과 바꿔 넣을게요. (' + isoDate(en) + ' ~ ' + isoDate(st) + ')');
+  }
+}
+
+function insertRangeText(){
+  var st = parseISODate($('rangeStart').value), en = parseISODate($('rangeEnd').value);
+  if (!st && !en){ rangeMsg('시작 날짜와 끝 날짜를 골라 주세요.'); return; }
+  if (!st) st = en;
+  if (!en) en = st;
+  if (en.getTime() < st.getTime()){
+    /* 순서가 뒤집혔으면 바꿔서 넣는다 */
+    var tmp = st; st = en; en = tmp;
+    $('rangeStart').value = isoDate(st);
+    $('rangeEnd').value = isoDate(en);
+    rangeMsg('두 날짜를 바꿔 ' + koreanRange(st, en) + '로 넣었어요.');
+  } else {
+    rangeMsg('');
+  }
+  insertDateText(koreanRange(st, en));
 }
 
 /* ===== 예시 버튼 그리기 · 편집 ===== */
@@ -1411,6 +1548,7 @@ function renderPresets(){
       bodyText = p.body || '';
       bodyInput.value = bodyText;
       caretPos = bodyInput.value.length;
+      caretEnd = caretPos;
       emphasisText = '';
       emphasisInput.value = '';
       syncTitlePresets();
@@ -1436,6 +1574,7 @@ function renderPhrases(){
       bodyInput.value = cur ? (cur + '\n' + phrase) : phrase;
       bodyText = bodyInput.value;
       caretPos = bodyInput.value.length;
+      caretEnd = caretPos;
       render();
     });
     pc.appendChild(b);
@@ -1622,6 +1761,7 @@ function loadPreset(idx){
   titleText = s.title; bodyText = s.body; emphasisText = s.emphasis || '';
   titleInput.value = titleText; bodyInput.value = bodyText; emphasisInput.value = emphasisText;
   caretPos = bodyInput.value.length;
+  caretEnd = caretPos;
   syncTitlePresets();
   render();
   toast('불러왔어요: ' + (s.title || '안내문'));
@@ -1851,6 +1991,7 @@ function init(){
   titleInput.value = titleText;
   bodyInput.value = bodyText;
   caretPos = bodyInput.value.length;
+  caretEnd = caretPos;
   emphasisInput.value = emphasisText;
   syncTitlePresets();
   renderSavedList();
