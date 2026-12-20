@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v33 360x800 test wrapper</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #222; }
+  #f { display: block; position: absolute; left: 0; top: 0; width: 360px; height: 800px; border: 0; background: #fff; }
+  #out { position: absolute; left: 370px; top: 0; width: calc(100vw - 380px); max-height: 100vh; overflow: auto; margin: 0; padding: 8px; box-sizing: border-box; background: #111; color: #b7f7b7; font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+<iframe id="f" title="app"></iframe>
+<pre id="out">pending</pre>
+<script>
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const scenario = qs.get('s') || 'test';
+  const f = document.getElementById('f');
+  const out = document.getElementById('out');
+  const R = { scenario, done: false, checks: [], values: {}, errors: [] };
+  function publish() { out.textContent = JSON.stringify(R, null, 1); }
+  publish();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function check(name, cond, detail) { R.checks.push({ name, pass: !!cond, detail: detail === undefined ? null : detail }); publish(); return !!cond; }
+  function note(k, v) { R.values[k] = v; publish(); }
+  const W = () => f.contentWindow;
+  const D = () => f.contentDocument;
+
+  // iframe 안 스크립트 오류 수집
+  const hooked = new WeakSet();
+  setInterval(() => {
+    try {
+      const w = f.contentWindow;
+      if (w && !hooked.has(w) && w.location && w.location.href !== 'about:blank') {
+        hooked.add(w);
+        w.addEventListener('error', (e) => { R.errors.push('error: ' + (e.message || '') + ' @' + (e.lineno || '') + ':' + (e.colno || '')); publish(); });
+        w.addEventListener('unhandledrejection', (e) => { R.errors.push('rejection: ' + String(e.reason)); publish(); });
+      }
+    } catch (e) {}
+  }, 5);
+
+  function nav(url) {
+    return new Promise((resolve) => {
+      let done = false;
+      const onLoad = () => { if (done) return; done = true; f.removeEventListener('load', onLoad); resolve(); };
+      f.addEventListener('load', onLoad);
+      f.src = url;
+    });
+  }
+  async function reload(wait = 700) { await nav('./index.html?v=33&t=' + Date.now()); await sleep(wait); }
+
+  async function resetAll() {
+    const w = W();
+    try { w.localStorage.clear(); } catch (e) {}
+    await new Promise((res) => {
+      try {
+        const req = w.indexedDB.open('mincheol_board_draft_v1', 1);
+        req.onupgradeneeded = () => { const db = req.result; if (!db.objectStoreNames.contains('draft')) db.createObjectStore('draft'); };
+        req.onsuccess = () => {
+          const db = req.result;
+          try {
+            const tx = db.transaction('draft', 'readwrite');
+            tx.objectStore('draft').delete('state');
+            tx.oncomplete = tx.onerror = tx.onabort = () => { try { db.close(); } catch (e) {} res(); };
+          } catch (e) { try { db.close(); } catch (_) {} res(); }
+        };
+        req.onerror = () => res();
+      } catch (e) { res(); }
+    });
+  }
+  function idbRead() {
+    return new Promise((res) => {
+      const w = W();
+      try {
+        const req = w.indexedDB.open('mincheol_board_draft_v1', 1);
+        req.onupgradeneeded = () => { const db = req.result; if (!db.objectStoreNames.contains('draft')) db.createObjectStore('draft'); };
+        req.onsuccess = () => {
+          const db = req.result;
+          try {
+            const tx = db.transaction('draft', 'readonly');
+            const g = tx.objectStore('draft').get('state');
+            g.onsuccess = () => { db.close(); res(g.result || null); };
+            g.onerror = () => { db.close(); res(null); };
+          } catch (e) { db.close(); res(null); }
+        };
+        req.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+  }
+
+  async function makeFile(w, spec) {
+    const c = w.document.createElement('canvas');
+    c.width = spec.w || 480; c.height = spec.h || 640;
+    const x = c.getContext('2d');
+    x.fillStyle = spec.color || '#2563eb'; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#ffffff'; x.fillRect(36, 36, 170, 84);
+    x.fillStyle = '#111827'; x.fillRect(46, 50, 150, 56);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+    return new w.File([blob], spec.name, { type: 'image/jpeg' });
+  }
+  async function addFiles(selector, specs) {
+    const w = W();
+    const files = [];
+    for (const s of specs) files.push(await makeFile(w, s));
+    const dt = new w.DataTransfer();
+    files.forEach((fl) => dt.items.add(fl));
+    const inp = D().querySelector(selector);
+    inp.files = dt.files;
+    inp.dispatchEvent(new w.Event('change', { bubbles: true }));
+    await sleep(1200);
+  }
+  const bannerShown = () => { const b = D().getElementById('draftRestoreBanner'); return !!b && b.classList.contains('show') && W().getComputedStyle(b).display !== 'none'; };
+  const thumbCount = () => D().querySelectorAll('#thumbStrip .thumb-item').length;
+
+  async function selectSheetCell() {
+    const w = W(), d = D();
+    const cv = d.getElementById('sheetPreviewCanvas');
+    cv.scrollIntoView({ block: 'center' });
+    await sleep(150);
+    const r = cv.getBoundingClientRect();
+    const pts = [[0.28, 0.42], [0.72, 0.42], [0.28, 0.72], [0.72, 0.72], [0.25, 0.3], [0.75, 0.3]];
+    for (const [fx, fy] of pts) {
+      try {
+        cv.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: r.left + r.width * fx, clientY: r.top + r.height * fy, pointerId: 7, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 }));
+        cv.dispatchEvent(new w.PointerEvent('pointerup', { bubbles: true, cancelable: true, clientX: r.left + r.width * fx, clientY: r.top + r.height * fy, pointerId: 7, pointerType: 'mouse', isPrimary: true, button: 0 }));
+      } catch (e) { R.errors.push('ptr: ' + e); }
+      await sleep(80);
+      if (d.getElementById('sheetZoomBar').style.display === 'flex') return true;
+    }
+    return false;
+  }
+
+  function hookDownloads() {
+    const w = W();
+    const rec = [];
+    w.HTMLAnchorElement.prototype.click = function () {
+      if (this.download) rec.push({ download: this.download, hrefLen: String(this.href).length, hrefHead: String(this.href).slice(0, 30) });
+    };
+    return rec;
+  }
+  function fakeCamera() {
+    const w = W();
+    const c = w.document.createElement('canvas');
+    c.width = 640; c.height = 360;
+    const x = c.getContext('2d');
+    x.fillStyle = '#00c853'; x.fillRect(0, 0, 640, 360);
+    x.fillStyle = '#c62828'; x.fillRect(20, 20, 140, 70);
+    w.navigator.mediaDevices.getUserMedia = async () => c.captureStream(30);
+    return c;
+  }
+
+  async function runTests() {
+    await nav('./index.html?v=33&i=1');
+    await sleep(700);
+    await resetAll();
+    await reload();
+
+    // ===== T0 기본 상태 =====
+    const w0 = W(), d0 = D();
+    note('viewport', { w: w0.innerWidth, h: w0.innerHeight });
+    check('360x800 iframe viewport', w0.innerWidth === 360 && w0.innerHeight === 800, { w: w0.innerWidth, h: w0.innerHeight });
+    check('T0: no banner on clean load', !bannerShown());
+    check('T0: board 360 no h-overflow', d0.documentElement.scrollWidth === d0.documentElement.clientWidth && d0.body.scrollWidth === d0.body.clientWidth, { docSW: d0.documentElement.scrollWidth, docCW: d0.documentElement.clientWidth, bodySW: d0.body.scrollWidth, bodyCW: d0.body.clientWidth });
+    const chk0 = d0.getElementById('saveRawCamChk');
+    check('T2: saveRawCamChk exists, default ON', !!chk0 && chk0.checked === true && d0.getElementById('saveRawCamLabel').textContent.includes('찍은 원본도 폰에 저장'), d0.getElementById('saveRawCamLabel') ? d0.getElementById('saveRawCamLabel').textContent.trim() : null);
+    check('T2: saveRawCamChk inside dropzone below buttons', !!chk0 && d0.getElementById('dropzone').contains(chk0));
+
+    // ===== T1 확대/축소 슬라이더 기본 노출 + 360px =====
+    D().getElementById('tabSheetBtn').click();
+    await sleep(120);
+    check('T1: sheet empty note shown (gallery-only)', D().getElementById('sheetEmptyNote').style.display === 'block');
+    await addFiles('#sheetFileInput', [{ name: 's1.jpg', color: '#2563eb' }, { name: 's2.jpg', color: '#16a34a' }]);
+    check('T1: sheet photos 2', D().getElementById('sheetPhotoCount').textContent.includes('2장'), D().getElementById('sheetPhotoCount').textContent);
+    const selOk = await selectSheetCell();
+    check('T1: sheet cell selected (zoomBar flex)', selOk, D().getElementById('sheetZoomBar').style.display);
+    await sleep(120);
+    {
+      const w = W(), d = D();
+      const zp = d.getElementById('sheetZoomPanel');
+      const zb = d.getElementById('sheetZoomBar');
+      const zcs = w.getComputedStyle(zp);
+      check('T1: toggle button removed', d.getElementById('sheetZoomToggleBtn') === null);
+      check('T1: zoom panel always visible (display flex, height>0)', zcs.display === 'flex' && zp.getBoundingClientRect().height > 0, { display: zcs.display, h: Math.round(zp.getBoundingClientRect().height * 10) / 10 });
+      const range = d.getElementById('sheetZoomRange').getBoundingClientRect();
+      const btnIn = d.getElementById('sheetZoomInBtn').getBoundingClientRect();
+      const btnOut = d.getElementById('sheetZoomOutBtn').getBoundingClientRect();
+      check('T1: slider + [-][+] visible & tappable', range.width > 60 && btnIn.width >= 38 && btnIn.height >= 36 && btnOut.width >= 38 && btnOut.height >= 36, { rangeW: Math.round(range.width), inW: Math.round(btnIn.width), inH: Math.round(btnIn.height), outW: Math.round(btnOut.width), outH: Math.round(btnOut.height) });
+      check('T1: zoom panel shows sel label + value', zp.textContent.includes('1번 사진') && d.getElementById('sheetZoomVal').textContent === '100%', zp.textContent.replace(/\s+/g, ' ').trim());
+      const rows = Array.from(zb.querySelectorAll('.sheet-zb-row')).map((el) => ({ id: el.id || el.className, h: Math.round(el.getBoundingClientRect().height * 10) / 10 }));
+      note('zoomBarRows', rows);
+      note('zoomBarHeight', Math.round(zb.getBoundingClientRect().height * 10) / 10);
+      check('T1: zoom bar slim (<=250px, single container)', zb.getBoundingClientRect().height <= 250, Math.round(zb.getBoundingClientRect().height * 10) / 10);
+      d.getElementById('sheetZoomInBtn').click();
+      await sleep(80);
+      check('T1: zoom + button works (100 -> 118%)', d.getElementById('sheetZoomVal').textContent === '118%', d.getElementById('sheetZoomVal').textContent);
+      d.getElementById('sheetZoomOutBtn').click();
+      await sleep(80);
+      check('T1: zoom - button works (118 -> 100%)', d.getElementById('sheetZoomVal').textContent === '100%', d.getElementById('sheetZoomVal').textContent);
+      check('T1: sheet tab 360 no h-overflow', d.documentElement.scrollWidth === d.documentElement.clientWidth && d.body.scrollWidth === d.body.clientWidth, { docSW: d.documentElement.scrollWidth, docCW: d.documentElement.clientWidth, bodySW: d.body.scrollWidth, bodyCW: d.body.clientWidth });
+      let maxRight = 0;
+      d.querySelectorAll('#sheetTab *').forEach((el) => { const r = el.getBoundingClientRect(); if (r.width > 0 && r.right > maxRight) maxRight = r.right; });
+      check('T1: sheet tab max right <= 360', maxRight <= 360.5, Math.round(maxRight * 10) / 10);
+    }
+
+    // ===== T2 촬영 원본 저장 체크박스 =====
+    D().getElementById('tabBoardBtn').click();
+    await sleep(120);
+    {
+      const w = W(), d = D();
+      const rec = hookDownloads();
+      fakeCamera();
+      const beforePh = thumbCount();
+      d.getElementById('takePhotoBtn').click();
+      await sleep(800);
+      check('T2: camera modal opened (fake stream)', d.getElementById('camModal').classList.contains('open'));
+      d.getElementById('camShootBtn').click();
+      await sleep(1000);
+      check('T2: ON -> 1 download with 민철보드_원본 filename', rec.length === 1 && /^민철보드_원본_\d{8}_\d{6}\.jpg$/.test(rec[0].download), rec);
+      check('T2: ON -> photo added', thumbCount() === beforePh + 1, { before: beforePh, after: thumbCount() });
+      check('T2: ON -> toast says 원본 자동 저장', d.getElementById('toast').textContent.includes('원본 자동 저장'), d.getElementById('toast').textContent);
+
+      const chk = d.getElementById('saveRawCamChk');
+      chk.checked = false;
+      chk.dispatchEvent(new w.Event('change', { bubbles: true }));
+      await sleep(60);
+      check('T2: OFF saved to localStorage mb_save_raw_cam=0', w.localStorage.getItem('mb_save_raw_cam') === '0', w.localStorage.getItem('mb_save_raw_cam'));
+      const before2 = thumbCount();
+      d.getElementById('takePhotoBtn').click();
+      await sleep(800);
+      d.getElementById('camShootBtn').click();
+      await sleep(1000);
+      check('T2: OFF -> no download', rec.length === 1, rec);
+      check('T2: OFF -> photo still added', thumbCount() === before2 + 1, { before: before2, after: thumbCount() });
+      check('T2: OFF -> toast says 앱에만 추가', d.getElementById('toast').textContent.includes('앱에만 추가'), d.getElementById('toast').textContent);
+      await sleep(500);
+    }
+    await reload();
+    check('T2: OFF remembered after reload', D().getElementById('saveRawCamChk').checked === false);
+    {
+      const c = D().getElementById('saveRawCamChk');
+      c.checked = true;
+      c.dispatchEvent(new W().Event('change', { bubbles: true }));
+      await sleep(400);
+    }
+    await reload();
+    check('T2: ON remembered after reload', D().getElementById('saveRawCamChk').checked === true);
+
+    // ===== T3 임시저장 복구 배너 =====
+    await resetAll();
+    await reload();
+    check('T3: clean load after reset (no banner)', !bannerShown());
+    await addFiles('#fileInput', [{ name: 'b1.jpg', color: '#0d9488' }, { name: 'b2.jpg', color: '#7c3aed' }]);
+    await sleep(700);
+    {
+      const st = await idbRead();
+      check('T3: draft saved with 2 board photos', !!st && Array.isArray(st.photos) && st.photos.filter((p) => p && p.dataUrl).length === 2, st ? { p: st.photos && st.photos.length, s: st.sheetPhotos && st.sheetPhotos.length } : null);
+    }
+    await reload();
+    check('T3: banner shown after reload', bannerShown(), D().getElementById('draftRestoreText').textContent);
+    check('T3: banner text (only board: 총 2장)', D().getElementById('draftRestoreText').textContent === '이전 작업(총 2장)이 남아 있어요', D().getElementById('draftRestoreText').textContent);
+    check('T3: photos NOT auto-restored while banner up', thumbCount() === 0, thumbCount());
+    {
+      const b = D().getElementById('draftResumeBtn').getBoundingClientRect();
+      const r = D().getElementById('draftResetBtn').getBoundingClientRect();
+      check('T3: banner buttons visible (이어서 하기 / 새로 시작 / ×)', b.height >= 30 && r.height >= 30 && D().getElementById('draftBannerCloseBtn').getBoundingClientRect().height >= 20, { resume: { w: Math.round(b.width), h: Math.round(b.height) }, reset: { w: Math.round(r.width), h: Math.round(r.height) } });
+    }
+    D().getElementById('draftBannerCloseBtn').click();
+    await sleep(1000);
+    check('T3: × -> banner hidden', !bannerShown());
+    check('T3: × -> photos restored (2)', thumbCount() === 2, thumbCount());
+
+    await sleep(500);
+    await reload();
+    check('T3: banner shown again on reload', bannerShown());
+    D().getElementById('draftResumeBtn').click();
+    await sleep(1000);
+    check('T3: 이어서 하기 -> banner hidden + restored 2', !bannerShown() && thumbCount() === 2, { banner: bannerShown(), thumbs: thumbCount() });
+
+    D().getElementById('tabSheetBtn').click();
+    await sleep(120);
+    await addFiles('#sheetFileInput', [{ name: 'sh1.jpg', color: '#f59e0b' }]);
+    await sleep(700);
+    {
+      const st = await idbRead();
+      check('T3: draft now board 2 + sheet 1', !!st && st.photos.filter((p) => p && p.dataUrl).length === 2 && st.sheetPhotos.filter((p) => p && p.dataUrl).length === 1, st ? { p: st.photos.length, s: st.sheetPhotos.length } : null);
+    }
+    await reload();
+    check('T3: banner text both sides', D().getElementById('draftRestoreText').textContent === '이전 작업(보드판 2장 · 사진 대지 1장)이 남아 있어요', D().getElementById('draftRestoreText').textContent);
+
+    // 새로 시작: 취소 -> 유지
+    W().confirm = (msg) => { R.values.confirms = (R.values.confirms || []); R.values.confirms.push({ msg, ret: false }); publish(); return false; };
+    D().getElementById('draftResetBtn').click();
+    await sleep(300);
+    check('T3: 새로 시작 + confirm cancel -> banner stays', bannerShown());
+    {
+      const st = await idbRead();
+      check('T3: cancel -> draft still in IDB', !!st && st.photos.length === 2 && st.sheetPhotos.length === 1, st ? { p: st.photos.length, s: st.sheetPhotos.length } : null);
+    }
+    // 새로 시작: 확인 -> 비우기
+    W().confirm = (msg) => { R.values.confirms = (R.values.confirms || []); R.values.confirms.push({ msg, ret: true }); publish(); return true; };
+    D().getElementById('draftResetBtn').click();
+    await sleep(700);
+    check('T3: 새로 시작 + confirm OK -> banner hidden', !bannerShown());
+    check('T3: confirm message exact', (R.values.confirms || []).some((c) => c.msg === '이전 작업 사진을 모두 지우고 새로 시작할까요?' && c.ret), R.values.confirms);
+    {
+      const st = await idbRead();
+      const empty = !st || ((!st.photos || st.photos.length === 0) && (!st.sheetPhotos || st.sheetPhotos.length === 0));
+      check('T3: 새로 시작 -> IDB cleared', empty, st ? { p: st.photos && st.photos.length, s: st.sheetPhotos && st.sheetPhotos.length } : null);
+      check('T3: 새로 시작 -> board/sheet empty', thumbCount() === 0 && D().getElementById('sheetPhotoCount').textContent.includes('0장'), { thumbs: thumbCount(), sheet: D().getElementById('sheetPhotoCount').textContent });
+    }
+
+    // 배너 상태에서 새 사진 먼저 추가 -> 배너 자동 숨김 + 이전 작업 보존
+    await reload();
+    check('T3: clean after reset reload', !bannerShown());
+    D().getElementById('tabBoardBtn').click();
+    await sleep(100);
+    await addFiles('#fileInput', [{ name: 'old1.jpg', color: '#0891b2' }]);
+    await sleep(700);
+    await reload();
+    check('T3: auto -> banner shown', bannerShown());
+    await addFiles('#fileInput', [{ name: 'new1.jpg', color: '#be123c' }]);
+    await sleep(600);
+    check('T3: auto -> banner auto-hidden when new photo added first', !bannerShown());
+    check('T3: auto -> old draft preserved + new appended (2)', thumbCount() === 2, thumbCount());
+    await sleep(700);
+    {
+      const st = await idbRead();
+      check('T3: auto -> saved draft has 2', !!st && st.photos && st.photos.length === 2, st ? st.photos && st.photos.length : null);
+    }
+
+    // ===== T4 visualViewport 자판 위 고정 =====
+    await resetAll();
+    await reload();
+    D().getElementById('tabSheetBtn').click();
+    await sleep(120);
+    await addFiles('#sheetFileInput', [{ name: 'k1.jpg', color: '#1d4ed8' }, { name: 'k2.jpg', color: '#b45309' }]);
+    check('T4: sheet selected', await selectSheetCell());
+    await sleep(120);
+    {
+      const w = W(), d = D();
+      const proto = Object.getPrototypeOf(w);
+      const fake = {
+        _h: 800, offsetTop: 0, width: 360, scale: 1, _ls: {},
+        addEventListener(t, fn) { (this._ls[t] = this._ls[t] || []).push(fn); },
+        removeEventListener() {},
+        dispatch(t) { (this._ls[t] || []).forEach((fn) => { try { fn(new w.Event(t)); } catch (e) { R.errors.push('vv handler: ' + e); } }); }
+      };
+      Object.defineProperty(fake, 'height', { get() { return this._h; } });
+      let vvOk = false;
+      try { Object.defineProperty(proto, 'visualViewport', { configurable: true, get: () => fake }); vvOk = (w.visualViewport === fake); } catch (e) { R.errors.push('vv define: ' + e); }
+      check('T4: visualViewport overridden for simulation', vvOk);
+      const inp = d.getElementById('sheetCaptionInput');
+      const dock = d.getElementById('sheetCaptionDock');
+      const stab = d.getElementById('sheetTab');
+      inp.focus();
+      await sleep(150);
+      check('T4: focused but keyboard closed -> not fixed', !dock.classList.contains('dock-fixed'), { active: d.activeElement && d.activeElement.id, fixed: dock.classList.contains('dock-fixed') });
+
+      fake._h = 500; fake.offsetTop = 0; fake.dispatch('resize');
+      await sleep(150);
+      const cs = w.getComputedStyle(dock);
+      const rect = dock.getBoundingClientRect();
+      check('T4: keyboard open -> dock fixed', dock.classList.contains('dock-fixed') && cs.position === 'fixed', { cls: dock.className, pos: cs.position });
+      check('T4: dock bottom = 300px (800 - 500)', dock.style.bottom === '300px', dock.style.bottom);
+      check('T4: dock bottom edge sits 300px above viewport bottom', Math.abs((800 - rect.bottom) - 300) < 1.5, { top: Math.round(rect.top), bottom: Math.round(rect.bottom), h: Math.round(rect.height) });
+      check('T4: dock no horizontal overflow at 360px', rect.left >= 0 && rect.right <= 360.5 && rect.width <= 360, { left: Math.round(rect.left), right: Math.round(rect.right), w: Math.round(rect.width) });
+      check('T4: dock z-index top layer', Number(cs.zIndex) >= 60, cs.zIndex);
+      check('T4: #sheetTab padding-bottom >= dock height', parseFloat(stab.style.paddingBottom) >= rect.height, { pb: stab.style.paddingBottom, dockH: Math.round(rect.height) });
+      check('T4: dock contains photo bar + input + 3 quick tags', dock.contains(d.getElementById('sheetCaptionPhotoBar')) && dock.contains(inp) && d.querySelectorAll('#sheetCaptionDock .sheet-caption-tag').length === 3);
+      const tags = Array.from(dock.querySelectorAll('.sheet-caption-tag')).map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent, w: Math.round(r.width), h: Math.round(r.height), vis: r.width > 0 && r.height > 0 }; });
+      check('T4: 3 quick tags visible inside dock', tags.length === 3 && tags.every((t) => t.vis), tags);
+
+      // ◀ 이전 / 다음 ▶ 탭: 포커스·고정 유지
+      const nextBtn = d.getElementById('sheetNextPhotoBtn');
+      const posBefore = d.getElementById('sheetCaptionPos').textContent;
+      nextBtn.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 9, pointerType: 'touch' }));
+      nextBtn.click();
+      await sleep(150);
+      const posAfter = d.getElementById('sheetCaptionPos').textContent;
+      check('T4: 다음 ▶ keeps dock fixed & focus, moves photo', dock.classList.contains('dock-fixed') && d.activeElement === inp && posAfter !== posBefore, { before: posBefore, after: posAfter, active: d.activeElement && d.activeElement.id, fixed: dock.classList.contains('dock-fixed') });
+
+      // [작업 전] 탭: 포커스·고정 유지
+      const tagBtn = d.querySelector('.sheet-caption-tag[data-tag="작업 전"]');
+      tagBtn.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 10, pointerType: 'touch' }));
+      tagBtn.click();
+      await sleep(150);
+      check('T4: 작업 전 tag keeps dock fixed & focus, applies label', dock.classList.contains('dock-fixed') && d.activeElement === inp && inp.value.indexOf('[작업 전]') === 0, { val: inp.value, active: d.activeElement && d.activeElement.id, fixed: dock.classList.contains('dock-fixed') });
+
+      // visualViewport offsetTop 변화 추적
+      fake.offsetTop = 100; fake._h = 300; fake.dispatch('scroll');
+      await sleep(100);
+      check('T4: dock follows offsetTop (bottom 400px)', dock.style.bottom === '400px', dock.style.bottom);
+
+      // blur -> 즉시 원복
+      inp.blur();
+      await sleep(150);
+      check('T4: blur -> dock back to flow, padding restored', !dock.classList.contains('dock-fixed') && stab.style.paddingBottom === '' && dock.style.bottom === '' && w.getComputedStyle(dock).position !== 'fixed', { cls: dock.className, pb: stab.style.paddingBottom, bottom: dock.style.bottom, pos: w.getComputedStyle(dock).position });
+
+      // 자판 닫힘(높이 복귀) 시 원복
+      fake.offsetTop = 0; fake._h = 500; inp.focus();
+      await sleep(120);
+      const fixedAgain = dock.classList.contains('dock-fixed');
+      fake._h = 800; fake.dispatch('resize');
+      await sleep(120);
+      check('T4: viewport height back -> unfix while focused', fixedAgain && !dock.classList.contains('dock-fixed'), { fixedAgain, after: dock.classList.contains('dock-fixed') });
+
+      // 고정 상태에서도 360px 가로 넘침 0
+      fake._h = 500; inp.focus(); fake.dispatch('resize');
+      await sleep(120);
+      check('T4: 360 page no h-overflow while dock fixed', d.documentElement.scrollWidth === d.documentElement.clientWidth && d.body.scrollWidth === d.body.clientWidth, { docSW: d.documentElement.scrollWidth, docCW: d.documentElement.clientWidth, bodySW: d.body.scrollWidth, bodyCW: d.body.clientWidth });
+    }
+  }
+
+  async function runZoomA() {
+    // 배너 상태 (360x800)
+    await nav('./index.html?v=33&a=1'); await sleep(700);
+    await resetAll(); await reload();
+    await addFiles('#fileInput', [{ name: 'b1.jpg', color: '#0d9488' }, { name: 'b2.jpg', color: '#7c3aed' }]);
+    D().getElementById('tabSheetBtn').click(); await sleep(100);
+    await addFiles('#sheetFileInput', [{ name: 'sh1.jpg', color: '#f59e0b' }]);
+    await sleep(700);
+    await reload(1000);
+    note('zoomA', { banner: bannerShown(), text: D().getElementById('draftRestoreText').textContent });
+    R.done = true; publish();
+  }
+  async function runZoomB() {
+    // 슬라이더 기본 노출 상태 (360x800)
+    await nav('./index.html?v=33&b=1'); await sleep(700);
+    await resetAll(); await reload();
+    D().getElementById('tabSheetBtn').click(); await sleep(100);
+    await addFiles('#sheetFileInput', [{ name: 's1.jpg', color: '#2563eb' }, { name: 's2.jpg', color: '#16a34a' }, { name: 's3.jpg', color: '#f59e0b' }]);
+    const ok = await selectSheetCell();
+    await sleep(150);
+    D().getElementById('sheetZoomBar').scrollIntoView({ block: 'end' });
+    await sleep(200);
+    note('zoomB', { selected: ok, zoomBar: D().getElementById('sheetZoomBar').style.display, zoomPanel: W().getComputedStyle(D().getElementById('sheetZoomPanel')).display });
+    R.done = true; publish();
+  }
+  async function runKeyboard() {
+    await nav('./index.html?v=33&k=1'); await sleep(700);
+    await resetAll(); await reload();
+    D().getElementById('tabSheetBtn').click(); await sleep(100);
+    await addFiles('#sheetFileInput', [{ name: 's1.jpg', color: '#2563eb' }, { name: 's2.jpg', color: '#16a34a' }, { name: 's3.jpg', color: '#f59e0b' }]);
+    const ok = await selectSheetCell();
+    await sleep(150);
+    const w = W(), d = D();
+    const proto = Object.getPrototypeOf(w);
+    const fake = {
+      _h: 500, offsetTop: 0, width: 360, scale: 1, _ls: {},
+      addEventListener(t, fn) { (this._ls[t] = this._ls[t] || []).push(fn); },
+      removeEventListener() {},
+      dispatch(t) { (this._ls[t] || []).forEach((fn) => { try { fn(new w.Event(t)); } catch (e) {} }); }
+    };
+    Object.defineProperty(fake, 'height', { get() { return this._h; } });
+    try { Object.defineProperty(proto, 'visualViewport', { configurable: true, get: () => fake }); } catch (e) { R.errors.push('vv define: ' + e); }
+    const inp = d.getElementById('sheetCaptionInput');
+    const dock = d.getElementById('sheetCaptionDock');
+    inp.value = '[작업 전] 하수구 배관 누수 점검';
+    inp.dispatchEvent(new w.Event('input', { bubbles: true }));
+    d.getElementById('sheetPreviewCanvas').scrollIntoView({ block: 'start' });
+    await sleep(120);
+    inp.focus();
+    fake.dispatch('resize');
+    await sleep(200);
+    d.getElementById('sheetPreviewCanvas').scrollIntoView({ block: 'start' });
+    await sleep(250);
+    note('keyboard', { selected: ok, fixed: dock.classList.contains('dock-fixed'), bottom: dock.style.bottom, rect: (function () { const r = dock.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; })() });
+    R.done = true; publish();
+  }
+
+  (async () => {
+    try {
+      if (scenario === 'zoomA') await runZoomA();
+      else if (scenario === 'zoomB') await runZoomB();
+      else if (scenario === 'keyboard') await runKeyboard();
+      else await runTests();
+      if (scenario !== 'zoomA' && scenario !== 'zoomB' && scenario !== 'keyboard') {
+        R.summary = { total: R.checks.length, passed: R.checks.filter((c) => c.pass).length, failed: R.checks.filter((c) => !c.pass).map((c) => c.name) };
+      }
+    } catch (e) {
+      R.errors.push('fatal: ' + (e && e.stack ? e.stack : String(e)));
+    }
+    R.done = true;
+    publish();
+  })();
+})();
+</script>
+</body>
+</html>
