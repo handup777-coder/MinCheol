@@ -144,14 +144,24 @@
   }
   function fakeCamera() {
     const w = W();
-    const c = w.document.createElement('canvas');
-    c.width = 640; c.height = 360;
-    const x = c.getContext('2d');
-    x.fillStyle = '#00c853'; x.fillRect(0, 0, 640, 360);
-    x.fillStyle = '#c62828'; x.fillRect(20, 20, 140, 70);
-    w.navigator.mediaDevices.getUserMedia = async () => c.captureStream(30);
-    return c;
+    w.navigator.mediaDevices.getUserMedia = async () => {
+      const c = w.document.createElement('canvas');
+      c.width = 640; c.height = 360;
+      const x = c.getContext('2d');
+      x.fillStyle = '#00c853'; x.fillRect(0, 0, 640, 360);
+      x.fillStyle = '#c62828'; x.fillRect(20, 20, 140, 70);
+      w.__testCanvas = c;
+      return c.captureStream(30);
+    };
   }
+  async function shootOnce(d) {
+    d.getElementById('takePhotoBtn').click();
+    for (let i = 0; i < 40; i++) { await sleep(100); if (d.getElementById('camModal').classList.contains('open') && !d.getElementById('camShootBtn').disabled) break; }
+    await sleep(250);
+    d.getElementById('camShootBtn').click();
+    await sleep(900);
+  }
+  const toastState = (d) => ({ shown: d.getElementById('toast').classList.contains('show'), text: d.getElementById('toast').textContent });
 
   async function runTests() {
     await nav('./index.html?v=33&i=1');
@@ -216,13 +226,14 @@
       fakeCamera();
       const beforePh = thumbCount();
       d.getElementById('takePhotoBtn').click();
-      await sleep(800);
+      for (let i = 0; i < 40; i++) { await sleep(100); if (d.getElementById('camModal').classList.contains('open') && !d.getElementById('camShootBtn').disabled) break; }
+      await sleep(250);
       check('T2: camera modal opened (fake stream)', d.getElementById('camModal').classList.contains('open'));
       d.getElementById('camShootBtn').click();
-      await sleep(1000);
+      await sleep(900);
       check('T2: ON -> 1 download with 민철보드_원본 filename', rec.length === 1 && /^민철보드_원본_\d{8}_\d{6}\.jpg$/.test(rec[0].download), rec);
       check('T2: ON -> photo added', thumbCount() === beforePh + 1, { before: beforePh, after: thumbCount() });
-      check('T2: ON -> toast says 원본 자동 저장', d.getElementById('toast').textContent.includes('원본 자동 저장'), d.getElementById('toast').textContent);
+      check('T2: ON -> toast says 원본 자동 저장', toastState(d).shown && d.getElementById('toast').textContent.includes('원본 자동 저장'), toastState(d));
 
       const chk = d.getElementById('saveRawCamChk');
       chk.checked = false;
@@ -230,13 +241,10 @@
       await sleep(60);
       check('T2: OFF saved to localStorage mb_save_raw_cam=0', w.localStorage.getItem('mb_save_raw_cam') === '0', w.localStorage.getItem('mb_save_raw_cam'));
       const before2 = thumbCount();
-      d.getElementById('takePhotoBtn').click();
-      await sleep(800);
-      d.getElementById('camShootBtn').click();
-      await sleep(1000);
+      await shootOnce(d);
       check('T2: OFF -> no download', rec.length === 1, rec);
       check('T2: OFF -> photo still added', thumbCount() === before2 + 1, { before: before2, after: thumbCount() });
-      check('T2: OFF -> toast says 앱에만 추가', d.getElementById('toast').textContent.includes('앱에만 추가'), d.getElementById('toast').textContent);
+      check('T2: OFF -> toast says 앱에만 추가', toastState(d).shown && d.getElementById('toast').textContent.includes('앱에만 추가'), toastState(d));
       await sleep(500);
     }
     await reload();
@@ -352,7 +360,12 @@
       };
       Object.defineProperty(fake, 'height', { get() { return this._h; } });
       let vvOk = false;
-      try { Object.defineProperty(proto, 'visualViewport', { configurable: true, get: () => fake }); vvOk = (w.visualViewport === fake); } catch (e) { R.errors.push('vv define: ' + e); }
+      try {
+        Object.defineProperty(w, 'visualViewport', { configurable: true, get: () => fake });
+        vvOk = (w.visualViewport === fake);
+        if (!vvOk) Object.defineProperty(proto, 'visualViewport', { configurable: true, get: () => fake });
+        vvOk = (w.visualViewport === fake);
+      } catch (e) { R.errors.push('vv define: ' + e); }
       check('T4: visualViewport overridden for simulation', vvOk);
       const inp = d.getElementById('sheetCaptionInput');
       const dock = d.getElementById('sheetCaptionDock');
@@ -457,7 +470,7 @@
       dispatch(t) { (this._ls[t] || []).forEach((fn) => { try { fn(new w.Event(t)); } catch (e) {} }); }
     };
     Object.defineProperty(fake, 'height', { get() { return this._h; } });
-    try { Object.defineProperty(proto, 'visualViewport', { configurable: true, get: () => fake }); } catch (e) { R.errors.push('vv define: ' + e); }
+    try { Object.defineProperty(w, 'visualViewport', { configurable: true, get: () => fake }); } catch (e) { R.errors.push('vv define: ' + e); }
     const inp = d.getElementById('sheetCaptionInput');
     const dock = d.getElementById('sheetCaptionDock');
     inp.value = '[작업 전] 하수구 배관 누수 점검';
