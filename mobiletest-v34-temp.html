@@ -416,6 +416,8 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
         zb.style.display === 'flex' && zr.height > 0 && el('sheetSelLabel').textContent === '1번 사진' && el('sheetZoomVal').textContent === '100%' && String(el('sheetZoomRange').value) === '100' && el('sheetCaptionPos').textContent === '1 / 6번',
         { display: zb.style.display, h: Math.round(zr.height), label: el('sheetSelLabel').textContent, val: el('sheetZoomVal').textContent, range: el('sheetZoomRange').value, pos: el('sheetCaptionPos').textContent });
       check('D3 auto-open: zoom bar inside viewport width', zr.left >= -0.5 && zr.right <= W + 0.6 && zr.width <= W, { left: Math.round(zr.left * 10) / 10, right: Math.round(zr.right * 10) / 10, w: Math.round(zr.width * 10) / 10 });
+      const posEl = el('sheetCaptionPos');
+      check('D3b caption position label fits without ellipsis (1 / 6번)', posEl.scrollWidth <= posEl.clientWidth + 0.5, { sw: posEl.scrollWidth, cw: posEl.clientWidth, text: posEl.textContent });
     }
     {
       const ims = sheetThumbImgs();
