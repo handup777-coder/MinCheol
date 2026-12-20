@@ -778,6 +778,51 @@
   .sheet-zb-move-btn:disabled {
     opacity: .4;
   }
+  /* 설명 입력 바로 위: 현재 선택 사진 미니 바 (썸네일·순번·이전/다음) */
+  #sheetCaptionPhotoBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sheet-caption-thumb {
+    flex: 0 0 56px;
+    width: 56px;
+    height: 56px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    display: block;
+  }
+  .sheet-caption-pos {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sheet-caption-nav-btn {
+    flex: 0 0 auto;
+    padding: 8px 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .sheet-caption-nav-btn:disabled {
+    opacity: .4;
+  }
+  .sheet-zb-order-label {
+    flex: 0 0 auto;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
   #sheetCaptionInput {
     flex: 1 1 0;
     width: 100%;
@@ -1055,11 +1100,18 @@
             <span id="sheetZoomVal">100%</span>
           </div>
           <div class="sheet-zb-row">
-            <button type="button" class="btn-sm sheet-zb-move-btn" id="sheetMovePrevBtn">◀ 앞</button>
-            <button type="button" class="btn-sm sheet-zb-move-btn" id="sheetMoveNextBtn">뒤 ▶</button>
+            <span class="sheet-zb-label sheet-zb-order-label">순서</span>
+            <button type="button" class="btn-sm sheet-zb-move-btn" id="sheetMovePrevBtn" title="사진 순서 앞으로" aria-label="사진 순서 앞으로">◀ 앞</button>
+            <button type="button" class="btn-sm sheet-zb-move-btn" id="sheetMoveNextBtn" title="사진 순서 뒤로" aria-label="사진 순서 뒤로">뒤 ▶</button>
+          </div>
+          <div class="sheet-zb-row" id="sheetCaptionPhotoBar">
+            <img id="sheetCaptionThumb" class="sheet-caption-thumb" alt="선택한 사진 썸네일">
+            <span id="sheetCaptionPos" class="sheet-caption-pos">- / -</span>
+            <button type="button" class="btn-sm sheet-caption-nav-btn" id="sheetPrevPhotoBtn" title="이전 사진 (설명 입력 유지)" aria-label="이전 사진">◀ 이전</button>
+            <button type="button" class="btn-sm sheet-caption-nav-btn" id="sheetNextPhotoBtn" title="다음 사진 (설명 입력 유지)" aria-label="다음 사진">다음 ▶</button>
           </div>
           <div class="sheet-zb-row">
-            <input type="text" id="sheetCaptionInput" placeholder="사진 설명 한 줄 입력" maxlength="40">
+            <input type="text" id="sheetCaptionInput" placeholder="사진 설명 한 줄 입력" maxlength="40" enterkeyhint="next">
           </div>
           <div class="sheet-zb-row sheet-zb-quick">
             <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 전">작업 전</button>
@@ -1213,6 +1265,10 @@
   const sheetZoomInBtn = document.getElementById('sheetZoomInBtn');
   const sheetMovePrevBtn = document.getElementById('sheetMovePrevBtn');
   const sheetMoveNextBtn = document.getElementById('sheetMoveNextBtn');
+  const sheetCaptionThumb = document.getElementById('sheetCaptionThumb');
+  const sheetCaptionPos = document.getElementById('sheetCaptionPos');
+  const sheetPrevPhotoBtn = document.getElementById('sheetPrevPhotoBtn');
+  const sheetNextPhotoBtn = document.getElementById('sheetNextPhotoBtn');
   const sheetCaptionInput = document.getElementById('sheetCaptionInput');
   const sheetCaptionTagBtns = Array.from(document.querySelectorAll('.sheet-caption-tag'));
   const recentTitleChips = document.getElementById('recentTitleChips');
@@ -2554,6 +2610,50 @@
   }
   sheetMovePrevBtn.addEventListener('click', () => moveSheetPhoto(-1));
   sheetMoveNextBtn.addEventListener('click', () => moveSheetPhoto(1));
+
+  // ===== 사진 이동(◀ 이전 / 다음 ▶): 설명 입력 중 자판을 내리지 않고 다른 사진으로 넘긴다 =====
+  let sheetCaptionThumbKey = '';
+  let sheetNavKeepFocus = false;
+  function selectSheetPhoto(dir) {
+    const src = getSheetSource();
+    const ni = sheetSelIdx + dir;
+    if (sheetSelIdx < 0 || ni < 0 || ni >= src.length) return false;
+    sheetSelIdx = ni;
+    // 다음 장에 있는 사진으로 넘어가면 미리보기도 그 사진이 있는 장으로 따라간다
+    sheetPage = Math.floor(ni / getSheetPagePer());
+    refreshSheetPreview();
+    return true;
+  }
+  function bindSheetPhotoNavBtn(btn, dir) {
+    // pointerdown/mousedown 기본 동작을 막아 버튼을 눌러도 입력칸 포커스(모바일 자판)가 유지되게 한다
+    btn.addEventListener('pointerdown', (e) => {
+      sheetNavKeepFocus = (document.activeElement === sheetCaptionInput);
+      e.preventDefault();
+    });
+    btn.addEventListener('mousedown', (e) => { e.preventDefault(); });
+    btn.addEventListener('click', () => {
+      const keep = sheetNavKeepFocus || document.activeElement === sheetCaptionInput;
+      sheetNavKeepFocus = false;
+      if (!selectSheetPhoto(dir)) return;
+      if (keep) {
+        sheetCaptionInput.focus();
+        try {
+          const L = sheetCaptionInput.value.length;
+          sheetCaptionInput.setSelectionRange(L, L);
+        } catch (e) {}
+      }
+    });
+  }
+  bindSheetPhotoNavBtn(sheetPrevPhotoBtn, -1);
+  bindSheetPhotoNavBtn(sheetNextPhotoBtn, 1);
+  sheetCaptionInput.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const src = getSheetSource();
+    if (sheetSelIdx >= 0 && sheetSelIdx < src.length - 1) {
+      e.preventDefault();
+      if (selectSheetPhoto(1)) sheetCaptionInput.focus();
+    }
+  });
   sheetCaptionInput.addEventListener('input', () => {
     if (sheetSelIdx < 0) return;
     setSheetCaption(sheetSelIdx, sheetCaptionInput.value);
@@ -2930,7 +3030,17 @@
     }
     sheetZoomBar.style.display = sheetSelIdx >= 0 ? 'flex' : 'none';
     if (sheetSelIdx >= 0) {
-      const srcLen = getSheetSource().length;
+      const src = getSheetSource();
+      const srcLen = src.length;
+      const cur = src[sheetSelIdx];
+      const thumbKey = sheetPhotos.length ? ('g:' + (cur && cur.url ? cur.url : '')) : ('b:' + (cur && cur.id !== undefined ? cur.id : sheetSelIdx));
+      if (sheetCaptionThumbKey !== thumbKey) {
+        sheetCaptionThumbKey = thumbKey;
+        if (cur && cur.img && cur.img.src) sheetCaptionThumb.src = cur.img.src;
+      }
+      sheetCaptionPos.textContent = `${sheetSelIdx + 1} / ${srcLen}번`;
+      sheetPrevPhotoBtn.disabled = sheetSelIdx <= 0;
+      sheetNextPhotoBtn.disabled = sheetSelIdx >= srcLen - 1;
       const z = (sheetOffsets[sheetSelIdx] || {}).z || 1;
       sheetZoomRange.value = Math.round(z * 100);
       sheetZoomVal.textContent = Math.round(z * 100) + '%';
