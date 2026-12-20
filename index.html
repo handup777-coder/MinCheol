@@ -600,6 +600,123 @@
     opacity: 1;
     transform: translateX(-50%) translateY(0);
   }
+
+  /* 📋 사진 대지 상단 컨트롤 3단 정리 */
+  .sheet-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .sheet-ctrl-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .sheet-ctrl-grid3 {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 0.9fr);
+    gap: 6px;
+    align-items: end;
+  }
+  .sheet-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .sheet-field label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sheet-controls select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .sheet-fit-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sheet-fit-row label {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .sheet-fit-row select {
+    flex: 1 1 0;
+    width: auto;
+  }
+  .sheet-ctrl-save {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .sheet-ctrl-save button {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 4px;
+    font-size: 13px;
+    white-space: nowrap;
+    gap: 4px;
+  }
+  .sheet-ctrl-share {
+    display: flex;
+    gap: 6px;
+  }
+  .sheet-ctrl-share select {
+    flex: 1 1 0;
+    width: auto;
+  }
+  .sheet-ctrl-share button {
+    flex: 1.2 1 0;
+    min-width: 0;
+    padding: 10px 4px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  @media (max-width: 380px) {
+    .sheet-ctrl-grid3 {
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.85fr);
+      gap: 4px;
+    }
+    .sheet-controls select {
+      padding: 8px 4px;
+      font-size: 12px;
+    }
+    .sheet-fit-row {
+      gap: 6px;
+    }
+    .sheet-fit-row label {
+      font-size: 12px;
+    }
+    .sheet-ctrl-save,
+    .sheet-ctrl-share {
+      gap: 4px;
+    }
+    .sheet-ctrl-save button,
+    .sheet-ctrl-share button {
+      padding: 9px 2px;
+      font-size: 12px;
+    }
+  }
 </style>
 </head>
 <body>
@@ -754,40 +871,60 @@
         </div>
         <div id="sheetThumbStrip" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:8px;"></div>
         <textarea id="sheetTitleInput" rows="2" placeholder="맨 위 제목 (Enter로 줄바꿈 · 예: 12월 20일 현장 점검 사진)" style="display:block; width:100%; box-sizing:border-box; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px; line-height:1.45; margin-bottom:8px; resize:vertical; min-height:46px;"></textarea>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <label for="sheetLayoutSel" style="font-size:13px; font-weight:600;">몇 분할</label>
-          <select id="sheetLayoutSel" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px;">
-            <option value="1">1장 (한 장에 1개)</option>
-            <option value="2">2분할</option>
-            <option value="4" selected>4분할 (2×2)</option>
-            <option value="6">6분할 (2×3)</option>
-            <option value="9">9분할 (3×3)</option>
-          </select>
-          <label for="sheetPaperSel" style="font-size:13px; font-weight:600;">용지</label>
-          <select id="sheetPaperSel" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px;">
-            <option value="A4" selected>A4</option>
-            <option value="A3">A3</option>
-            <option value="B4">B4</option>
-            <option value="Letter">레터</option>
-          </select>
-          <select id="sheetOrientSel" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px;">
-            <option value="portrait" selected>세로</option>
-            <option value="landscape">가로</option>
-          </select>
-          <label for="sheetFitSel" style="font-size:13px; font-weight:600;">사진 맞춤</label>
-          <select id="sheetFitSel" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px;">
-            <option value="cover" selected>칸에 꽉 채우기 (일부 잘림)</option>
-            <option value="contain">사진 전체 보이기 (빈 공간 생김)</option>
-          </select>
-          <button type="button" class="btn-primary" id="saveSheetPdfBtn" disabled>📄 PDF 저장</button>
-          <button type="button" id="saveSheetImgBtn" disabled>🖼 사진 저장</button>
-          <button type="button" id="saveSheetXlsxBtn" disabled>📊 엑셀 저장</button>
-          <select id="shareFormatSel" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px;">
-            <option value="pdf" selected>PDF로 공유</option>
-            <option value="img">사진으로 공유</option>
-            <option value="xlsx">엑셀로 공유</option>
-          </select>
-          <button type="button" class="btn-kakao" id="shareSheetBtn" disabled>📤 공유하기</button>
+        <!-- 1단: 설정 (분할·용지·방향 + 사진 맞춤) -->
+        <div class="sheet-controls">
+          <div class="sheet-ctrl-settings">
+            <div class="sheet-ctrl-grid3">
+              <div class="sheet-field">
+                <label for="sheetLayoutSel">분할</label>
+                <select id="sheetLayoutSel">
+                  <option value="1">1장 (한 장에 1개)</option>
+                  <option value="2">2분할</option>
+                  <option value="4" selected>4분할 (2×2)</option>
+                  <option value="6">6분할 (2×3)</option>
+                  <option value="9">9분할 (3×3)</option>
+                </select>
+              </div>
+              <div class="sheet-field">
+                <label for="sheetPaperSel">용지</label>
+                <select id="sheetPaperSel">
+                  <option value="A4" selected>A4</option>
+                  <option value="A3">A3</option>
+                  <option value="B4">B4</option>
+                  <option value="Letter">레터</option>
+                </select>
+              </div>
+              <div class="sheet-field">
+                <label for="sheetOrientSel">세로/가로</label>
+                <select id="sheetOrientSel">
+                  <option value="portrait" selected>세로</option>
+                  <option value="landscape">가로</option>
+                </select>
+              </div>
+            </div>
+            <div class="sheet-fit-row">
+              <label for="sheetFitSel">사진 맞춤</label>
+              <select id="sheetFitSel">
+                <option value="cover" selected>칸에 꽉 채우기 (일부 잘림)</option>
+                <option value="contain">사진 전체 보이기 (빈 공간 생김)</option>
+              </select>
+            </div>
+          </div>
+          <!-- 2단: 저장 버튼 3종 (3등분 한 줄) -->
+          <div class="sheet-ctrl-save">
+            <button type="button" class="btn-primary" id="saveSheetPdfBtn" disabled>📄 PDF 저장</button>
+            <button type="button" id="saveSheetImgBtn" disabled>🖼 사진 저장</button>
+            <button type="button" id="saveSheetXlsxBtn" disabled>📊 엑셀 저장</button>
+          </div>
+          <!-- 3단: 공유 형식 + 공유하기 (한 줄 짝꿍) -->
+          <div class="sheet-ctrl-share" id="sheetShareRow">
+            <select id="shareFormatSel" aria-label="공유 형식">
+              <option value="pdf" selected>PDF로 공유</option>
+              <option value="img">사진으로 공유</option>
+              <option value="xlsx">엑셀로 공유</option>
+            </select>
+            <button type="button" class="btn-kakao" id="shareSheetBtn" disabled>📤 공유하기</button>
+          </div>
         </div>
         <div id="sheetPageNav" style="display:none; gap:8px; align-items:center; justify-content:center; margin-top:12px;">
           <button type="button" class="btn-sm" id="sheetPrevPageBtn">◀ 이전 장</button>
