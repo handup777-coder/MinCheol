@@ -23,8 +23,18 @@
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#00c853'; ctx.fillRect(0, 0, 640, 360);
       ctx.fillStyle = '#d50000'; ctx.fillRect(20, 20, 120, 60);
+      const draw = () => {
+        ctx.fillStyle = '#00c853'; ctx.fillRect(0, 0, 640, 360);
+        ctx.fillStyle = '#d50000'; ctx.fillRect(20, 20, 120, 60);
+      };
+      draw();
       w.__testCanvas = c;
-      w.navigator.mediaDevices.getUserMedia = async () => c.captureStream(30);
+      w.navigator.mediaDevices.getUserMedia = async () => {
+        draw();
+        // captureStream 은 캔버스에 새로 그릴 때마다 프레임을 내보내므로 주기적으로 다시 그린다
+        setInterval(draw, 60);
+        return c.captureStream(30);
+      };
       const origClick = w.HTMLAnchorElement.prototype.click;
       w.HTMLAnchorElement.prototype.click = function () {
         if (this.download) {
