@@ -1695,6 +1695,7 @@
           if (p.url && p.url.startsWith('blob:')) { try { URL.revokeObjectURL(p.url); } catch (e) {} }
         });
         sheetPhotos = restoredSheet;
+        if (sheetSelIdx < 0) sheetSelIdx = 0; // 복구 직후에도 첫 사진 편집 패널이 바로 열리게
       }
       syncOptUI();
       renderThumbs();
@@ -3170,7 +3171,16 @@
       wrap.style.cssText = 'position:relative; width:64px; height:64px;';
       const im = document.createElement('img');
       im.src = p.url;
-      im.style.cssText = 'width:64px; height:64px; object-fit:cover; border-radius:8px; border:1px solid var(--border);';
+      const isSelThumb = i === sheetSelIdx;
+      im.title = `${i + 1}번 사진 선택`;
+      im.style.cssText = `width:64px; height:64px; object-fit:cover; border-radius:8px; cursor:pointer; border:2px solid ${isSelThumb ? '#2563eb' : 'var(--border)'};` + (isSelThumb ? ' outline:2px solid #2563eb; outline-offset:1px;' : '');
+      im.addEventListener('click', () => {
+        // 썸네일을 누르면 그 사진이 선택되고, 그 사진이 있는 페이지로 자동 이동한다
+        sheetSelIdx = i;
+        sheetPage = Math.floor(i / getSheetPagePer());
+        refreshSheetUI();
+        refreshSheetPreview();
+      });
       const del = document.createElement('button');
       del.type = 'button';
       del.textContent = '×';
@@ -3218,6 +3228,7 @@
     }
     if (!added.length) { showToast('보드판 사진을 가져오지 못했어요'); return; }
     sheetPhotos.push(...added);
+    if (sheetSelIdx < 0) sheetSelIdx = 0; // 사진을 넣으면 첫 사진 편집 패널이 바로 열리게
     scheduleDraftSave();
     refreshSheetUI();
     renderPreview();
@@ -3251,6 +3262,7 @@
         sheetPhotos.push({ img, url, name: f.name || '', dataUrl });
       } else URL.revokeObjectURL(url);
     }
+    if (sheetPhotos.length > 0 && sheetSelIdx < 0) sheetSelIdx = 0; // 사진을 넣으면 첫 사진 편집 패널이 바로 열리게
     scheduleDraftSave();
     refreshSheetUI();
     renderPreview();
@@ -3492,7 +3504,9 @@
     const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[hit.idx] || {}) };
     if (sheetPointers.size === 2) {
       const pts = [...sheetPointers.values()];
-      sheetDrag = { mode: 'pinch', idx: hit.idx, orig: o, startDist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) };
+      const startDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      // 두 손가락이 거의 같은 자리에서 눌린(20px 미만) 경우는 멀티터치 오작동으로 보고 핀치 줌을 시작하지 않는다
+      sheetDrag = { mode: 'pinch', idx: hit.idx, orig: o, startDist, pinchDisabled: startDist < 20 };
     } else {
       const baseScale = sheetFitSel.value === 'cover' ? Math.max(g.cellW / iw, ch / ih) : Math.min(g.cellW / iw, ch / ih);
       const scale = baseScale * (o.z || 1);
@@ -3510,6 +3524,8 @@
     if (sheetPointers.has(e.pointerId)) sheetPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const g = lastSheetGeom;
     if (sheetDrag.mode === 'pinch' && sheetPointers.size >= 2) {
+      // 시작 간격이 너무 좁았던 핀치는 무시해 갑자기 최소 배율(20%)로 떨어지는 현상을 막는다
+      if (sheetDrag.pinchDisabled || !(sheetDrag.startDist >= 20)) return;
       const pts = [...sheetPointers.values()];
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       const z = Math.max(0.2, Math.min(4, (sheetDrag.orig.z || 1) * dist / Math.max(1, sheetDrag.startDist)));
