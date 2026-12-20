@@ -804,6 +804,19 @@
       font-size: 12px;
     }
   }
+  /* 미리보기 영역(페이지 네비+캔버스)은 상단 고정 헤더(약 52px)에 가리지 않게 64px 여유를 두고 스크롤한다 */
+  #sheetPreviewWrap {
+    min-width: 0;
+    max-width: 100%;
+    scroll-margin-top: 64px;
+  }
+  /* 저장·공유 행은 편집 패널(#sheetZoomBar) 아래에 온다 */
+  #sheetSaveRow {
+    margin-top: 10px;
+  }
+  #sheetShareRow {
+    margin-top: 8px;
+  }
   /* 사진 대지 확대 슬라이더·썸네일 줄이 좁은 화면에서 넘치지 않게 */
   #sheetZoomBar {
     min-width: 0;
@@ -1211,32 +1224,16 @@
               </select>
             </div>
           </div>
-          <!-- 2단: 저장 형식 + 저장하기 (한 줄 짝꿍) -->
-          <div class="sheet-ctrl-save" id="sheetSaveRow">
-            <select id="saveFormatSel" aria-label="저장 형식">
-              <option value="pdf" selected>PDF로 저장</option>
-              <option value="img">사진으로 저장</option>
-              <option value="xlsx">엑셀로 저장</option>
-            </select>
-            <button type="button" class="btn-primary" id="saveSheetBtn" disabled>💾 저장하기</button>
-          </div>
-          <!-- 3단: 공유 형식 + 공유하기 (한 줄 짝꿍) -->
-          <div class="sheet-ctrl-share" id="sheetShareRow">
-            <select id="shareFormatSel" aria-label="공유 형식">
-              <option value="pdf" selected>PDF로 공유</option>
-              <option value="img">사진으로 공유</option>
-              <option value="xlsx">엑셀로 공유</option>
-            </select>
-            <button type="button" class="btn-kakao" id="shareSheetBtn" disabled>📤 공유하기</button>
-          </div>
         </div>
-        <div id="sheetPageNav" style="display:none; gap:8px; align-items:center; justify-content:center; margin-top:12px;">
-          <button type="button" class="btn-sm" id="sheetPrevPageBtn">◀ 이전 장</button>
-          <span id="sheetPageLabel" style="font-size:13px; font-weight:600;">1 / 1</span>
-          <button type="button" class="btn-sm" id="sheetNextPageBtn">다음 장 ▶</button>
+        <div id="sheetPreviewWrap">
+          <div id="sheetPageNav" style="display:none; gap:8px; align-items:center; justify-content:center; margin-top:12px;">
+            <button type="button" class="btn-sm" id="sheetPrevPageBtn">◀ 이전 장</button>
+            <span id="sheetPageLabel" style="font-size:13px; font-weight:600;">1 / 1</span>
+            <button type="button" class="btn-sm" id="sheetNextPageBtn">다음 장 ▶</button>
+          </div>
+          <canvas id="sheetPreviewCanvas" style="display:none; width:auto; max-width:100%; max-height:40vh; margin:8px auto 0; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
+          <div id="sheetEmptyNote" style="display:block; margin-top:10px; padding:20px 12px; border:1px dashed var(--border); border-radius:10px; text-align:center; font-size:13px; color:var(--text-muted); line-height:1.55; box-sizing:border-box; max-width:100%;">갤러리에서 고른 사진으로 대지를 만들어요. (저장한 보드 사진도 갤러리에서 불러올 수 있어요)</div>
         </div>
-        <canvas id="sheetPreviewCanvas" style="display:none; width:100%; margin-top:8px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
-        <div id="sheetEmptyNote" style="display:block; margin-top:10px; padding:20px 12px; border:1px dashed var(--border); border-radius:10px; text-align:center; font-size:13px; color:var(--text-muted); line-height:1.55; box-sizing:border-box; max-width:100%;">갤러리에서 고른 사진으로 대지를 만들어요. (저장한 보드 사진도 갤러리에서 불러올 수 있어요)</div>
         <div id="sheetZoomBar" style="display:none; flex-direction:column; gap:4px; align-items:stretch; margin-top:10px; width:100%; min-width:0; max-width:100%; box-sizing:border-box;">
           <div id="sheetCaptionDock">
             <div class="sheet-zb-row" id="sheetCaptionPhotoBar">
@@ -1266,6 +1263,24 @@
             <button type="button" class="btn-sm sheet-zb-btn" id="sheetZoomInBtn" aria-label="확대">+</button>
             <span id="sheetZoomVal">100%</span>
           </div>
+        </div>
+        <!-- 저장하기 행 -->
+        <div class="sheet-ctrl-save" id="sheetSaveRow">
+          <select id="saveFormatSel" aria-label="저장 형식">
+            <option value="pdf" selected>PDF로 저장</option>
+            <option value="img">사진으로 저장</option>
+            <option value="xlsx">엑셀로 저장</option>
+          </select>
+          <button type="button" class="btn-primary" id="saveSheetBtn" disabled>💾 저장하기</button>
+        </div>
+        <!-- 공유하기 행 -->
+        <div class="sheet-ctrl-share" id="sheetShareRow">
+          <select id="shareFormatSel" aria-label="공유 형식">
+            <option value="pdf" selected>PDF로 공유</option>
+            <option value="img">사진으로 공유</option>
+            <option value="xlsx">엑셀로 공유</option>
+          </select>
+          <button type="button" class="btn-kakao" id="shareSheetBtn" disabled>📤 공유하기</button>
         </div>
         <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">갤러리에서 고른 사진으로 대지를 만들어요. 사진이 분할 수보다 많으면 다음 장으로 이어져요. 미리보기에서 사진을 끌면 위치, 두 손가락으로 벌리면 확대·축소, 두 번 톡 누르면 원래대로 돌아가요.</div>
       </div>
@@ -3223,6 +3238,18 @@
     });
   }
 
+  // 사진을 새로 추가했을 때만 미리보기(페이지 네비 포함)가 화면 상단 헤더 아래에 오도록 한 번 부드럽게 스크롤한다.
+  // 초기 로드나 임시저장 복구([이어서 하기])에서는 부르지 않는다.
+  function scrollToSheetPreview() {
+    const wrap = document.getElementById('sheetPreviewWrap');
+    if (!wrap || !wrap.offsetParent) return;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        try { wrap.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        catch (e) { try { wrap.scrollIntoView(true); } catch (e2) {} }
+      });
+    });
+  }
   pickSheetPhotosBtn.addEventListener('click', () => sheetFileInput.click());
   // 보드판 탭의 photos를 drawStampedCanvas()로 렌더링한 완성본(보드판 포함)으로 사진 대지에 수동으로 가져온다
   importBoardPhotosBtn.addEventListener('click', async () => {
@@ -3246,6 +3273,7 @@
     refreshSheetUI();
     renderPreview();
     refreshSheetPreview();
+    scrollToSheetPreview();
     showToast(`보드판 사진 ${added.length}장을 사진 대지에 가져왔어요`);
   });
   sheetFileInput.addEventListener('change', async () => {
@@ -3253,6 +3281,7 @@
     const files = [...sheetFileInput.files].filter(f => f.type.startsWith('image/'));
     sheetFileInput.value = '';
     await takeOverPendingDraft();
+    let addedToSheet = 0;
     for (const f of files) {
       const url = URL.createObjectURL(f);
       const img = new Image();
@@ -3273,6 +3302,7 @@
           });
         } catch (e) { dataUrl = ''; }
         sheetPhotos.push({ img, url, name: f.name || '', dataUrl });
+        addedToSheet++;
       } else URL.revokeObjectURL(url);
     }
     if (sheetPhotos.length > 0 && sheetSelIdx < 0) sheetSelIdx = 0; // 사진을 넣으면 첫 사진 편집 패널이 바로 열리게
@@ -3280,6 +3310,7 @@
     refreshSheetUI();
     renderPreview();
     refreshSheetPreview();
+    if (addedToSheet > 0) scrollToSheetPreview();
     if (files.length) showToast(`갤러리 사진 ${sheetPhotos.length}장 준비됐어요`);
   });
   clearSheetPhotosBtn.addEventListener('click', () => {
