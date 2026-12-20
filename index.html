@@ -1096,6 +1096,7 @@
           <button type="button" class="btn-sm" id="sheetNextPageBtn">다음 장 ▶</button>
         </div>
         <canvas id="sheetPreviewCanvas" style="display:none; width:100%; margin-top:8px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
+        <div id="sheetEmptyNote" style="display:block; margin-top:10px; padding:20px 12px; border:1px dashed var(--border); border-radius:10px; text-align:center; font-size:13px; color:var(--text-muted); line-height:1.55; box-sizing:border-box; max-width:100%;">갤러리에서 고른 사진으로 대지를 만들어요. (저장한 보드 사진도 갤러리에서 불러올 수 있어요)</div>
         <div id="sheetZoomBar" style="display:none; flex-direction:column; gap:8px; align-items:stretch; margin-top:10px; width:100%; min-width:0; max-width:100%; box-sizing:border-box;">
           <div class="sheet-zb-row">
             <span id="sheetSelLabel" class="sheet-zb-label">사진 선택</span>
@@ -1124,7 +1125,7 @@
             <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 후">작업 후</button>
           </div>
         </div>
-        <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">갤러리에서 고른 사진은 보드판 없이 그대로 들어가요. 안 고르면 위에 올린 보드 사진으로 만들어요. 사진이 분할 수보다 많으면 다음 장으로 이어져요. 미리보기에서 사진을 끌면 위치, 두 손가락으로 벌리면 확대·축소, 두 번 톡 누르면 원래대로 돌아가요.</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">갤러리에서 고른 사진으로 대지를 만들어요. 사진이 분할 수보다 많으면 다음 장으로 이어져요. 미리보기에서 사진을 끌면 위치, 두 손가락으로 벌리면 확대·축소, 두 번 톡 누르면 원래대로 돌아가요.</div>
       </div>
     </section>
   </div>
@@ -1256,6 +1257,7 @@
   const shareSheetBtn = document.getElementById('shareSheetBtn');
   const shareFormatSel = document.getElementById('shareFormatSel');
   const sheetPreviewCanvas = document.getElementById('sheetPreviewCanvas');
+  const sheetEmptyNote = document.getElementById('sheetEmptyNote');
   const sheetPageNav = document.getElementById('sheetPageNav');
   const sheetPrevPageBtn = document.getElementById('sheetPrevPageBtn');
   const sheetNextPageBtn = document.getElementById('sheetNextPageBtn');
@@ -1284,7 +1286,6 @@
   let sheetPhotos = []; // 갤러리에서 고른 원본 사진 { img, url }
   let sheetOffsets = {}; // 잘리는 위치 조절 { 사진번호: {x:0~1, y:0~1} }
   let sheetCaptions = {}; // 사진별 한 줄 설명 { 사진번호: '...' }
-  let sheetOrder = []; // 보드판 사진을 사진 대지에서 보여줄 순서 (보드판 photos 순서는 그대로 두고 사진 id로 관리)
   let lastSheetGeom = null;
   const toastEl = document.getElementById('toast');
   const camModal = document.getElementById('camModal');
@@ -1382,7 +1383,6 @@
       activeIdx,
       editMode,
       sharedRows: sharedRows.map(r => ({ label: r.label, value: r.value })),
-      sheetOrder: Array.isArray(sheetOrder) ? sheetOrder.slice() : [],
       sheetOffsets: JSON.parse(JSON.stringify(sheetOffsets || {})),
       sheetCaptions: JSON.parse(JSON.stringify(sheetCaptions || {})),
       sheetPhotos: sheetPhotoData
@@ -1474,7 +1474,6 @@
         }));
         saveSharedRows();
       }
-      if (Array.isArray(draft.sheetOrder)) sheetOrder = draft.sheetOrder.slice();
       if (draft.sheetOffsets && typeof draft.sheetOffsets === 'object') sheetOffsets = JSON.parse(JSON.stringify(draft.sheetOffsets));
       if (draft.sheetCaptions && typeof draft.sheetCaptions === 'object') sheetCaptions = JSON.parse(JSON.stringify(draft.sheetCaptions));
       const savedSheetPhotos = Array.isArray(draft.sheetPhotos) ? draft.sheetPhotos : [];
@@ -1495,7 +1494,7 @@
       renderThumbs();
       renderRowsEditor();
       renderPreview();
-      if (sheetPhotos.length) refreshSheetUI();
+      refreshSheetUI();
       if (sheetTab.style.display !== 'none') refreshSheetPreview();
       if (photos.length) showToast(`이전 작업 사진 ${photos.length}장을 불러왔어요`);
     } catch (e) {
@@ -1796,8 +1795,8 @@
     copyImgBtn.disabled = !hasPhotos;
     saveOneBtn.disabled = !hasPhotos;
     saveAllBtn.disabled = !hasPhotos;
-    saveSheetBtn.disabled = !(hasPhotos || sheetPhotos.length);
-    shareSheetBtn.disabled = !(hasPhotos || sheetPhotos.length);
+    saveSheetBtn.disabled = sheetPhotos.length === 0;
+    shareSheetBtn.disabled = sheetPhotos.length === 0;
 
     const rows = getActiveRows();
     textSummaryBox.textContent = rows.map(r => `[${r.label}] ${r.value}`).join('\n');
@@ -1831,22 +1830,10 @@
       del.textContent = '×';
       del.addEventListener('click', (e) => {
         e.stopPropagation();
-        // 사진 대지가 보드판 사진을 쓰는 중이면, 삭제 뒤에도 잘림 위치·설명·선택이 같은 사진을 따라가게 맞춘다
-        const beforeSheet = sheetPhotos.length ? null : captureSheetState();
-        const selectedKey = (!sheetPhotos.length && sheetSelIdx >= 0) ? sheetItemKey(getSheetSource()[sheetSelIdx]) : null;
+        // 사진 대지는 보드판과 독립(sheetPhotos 전용)이라 보드판 사진 삭제는 사진 대지에 영향을 주지 않는다
         photos.splice(idx, 1);
         if (photos.length === 0) activeIdx = -1;
         else if (activeIdx >= photos.length) activeIdx = photos.length - 1;
-        if (!sheetPhotos.length) {
-          restoreSheetState(beforeSheet);
-          const src = getSheetSource();
-          if (selectedKey !== null) {
-            sheetSelIdx = src.findIndex(p => sheetItemKey(p) === selectedKey);
-          } else if (sheetSelIdx >= src.length) {
-            sheetSelIdx = src.length - 1;
-          }
-          if (sheetTab.style.display !== 'none') refreshSheetPreview();
-        }
         scheduleDraftSave();
         renderThumbs();
         renderRowsEditor();
@@ -2044,15 +2031,7 @@
   clearPhotosBtn.addEventListener('click', () => {
     photos = [];
     activeIdx = -1;
-    if (!sheetPhotos.length) {
-      sheetOrder = [];
-      sheetOffsets = {};
-      sheetCaptions = {};
-      sheetSelIdx = -1;
-      sheetPage = 0;
-      if (sheetTab.style.display !== 'none') refreshSheetPreview();
-    }
-    // 전체 비우기: photos 관련 임시저장도 함께 비운다 (사진 대지에 갤러리 사진이 남아 있으면 그 상태만 저장)
+    // 사진 대지는 갤러리에서 고른 사진(sheetPhotos)만 쓰므로 보드판 전체 비우기와 무관하게 그대로 둔다
     if (sheetPhotos.length) saveDraftNow();
     else clearDraftNow();
     renderThumbs();
@@ -2516,20 +2495,9 @@
   function sheetItemKey(p) {
     return p && p.url !== undefined ? p.url : (p ? p.id : undefined);
   }
-  function getBoardSheetSource() {
-    // 보드판 photos 순서는 건드리지 않고, 사진 대지 전용 순서(sheetOrder: 사진 id 배열)로 정렬한다
-    const byId = new Map(photos.map(p => [p.id, p]));
-    const seen = new Set();
-    const out = [];
-    (Array.isArray(sheetOrder) ? sheetOrder : []).forEach(id => {
-      if (byId.has(id) && !seen.has(id)) { out.push(byId.get(id)); seen.add(id); }
-    });
-    photos.forEach(p => { if (!seen.has(p.id)) { out.push(p); seen.add(p.id); } });
-    sheetOrder = out.map(p => p.id);
-    return out;
-  }
   function getSheetSource() {
-    return sheetPhotos.length ? sheetPhotos : getBoardSheetSource();
+    // 사진 대지는 보드판 사진(photos)을 끌어오지 않고, 갤러리에서 고른 사진(sheetPhotos)만 쓴다
+    return sheetPhotos;
   }
   function captureSheetState() {
     const src = getSheetSource();
@@ -2594,23 +2562,15 @@
     const idx = sheetSelIdx;
     const ni = idx + dir;
     if (idx < 0 || ni < 0 || ni >= src.length) return;
-    if (sheetPhotos.length) {
-      const t = sheetPhotos[idx];
-      sheetPhotos[idx] = sheetPhotos[ni];
-      sheetPhotos[ni] = t;
-    } else {
-      const ordered = getBoardSheetSource().slice();
-      const t = ordered[idx];
-      ordered[idx] = ordered[ni];
-      ordered[ni] = t;
-      sheetOrder = ordered.map(p => p.id);
-    }
+    const t = sheetPhotos[idx];
+    sheetPhotos[idx] = sheetPhotos[ni];
+    sheetPhotos[ni] = t;
     swapIndexedMap(sheetOffsets, idx, ni);
     swapIndexedMap(sheetCaptions, idx, ni);
     sheetSelIdx = ni;
     sheetPage = Math.floor(ni / getSheetPagePer());
     scheduleDraftSave();
-    if (sheetPhotos.length) refreshSheetUI();
+    refreshSheetUI();
     refreshSheetPreview();
   }
   sheetMovePrevBtn.addEventListener('click', () => moveSheetPhoto(-1));
@@ -2722,7 +2682,6 @@
     const captionFont = Math.max(14, Math.round(titleFont * 0.40));
     const captionH = Math.round(captionFont * 1.5);
     const captionFontCss = (px) => `600 ${px}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
-    const useRaw = sheetPhotos.length > 0;
     const source = getSheetSource();
     const totalPages = Math.max(1, Math.ceil(source.length / per));
     const pages = [];
@@ -2779,13 +2738,9 @@
         const y = rowTops[row];
         const ch = rowHeights[row];
         const off = document.createElement('canvas');
-        if (useRaw) {
-          off.width = p.img.naturalWidth;
-          off.height = p.img.naturalHeight;
-          off.getContext('2d').drawImage(p.img, 0, 0);
-        } else {
-          drawStampedCanvas(off, p);
-        }
+        off.width = p.img.naturalWidth;
+        off.height = p.img.naturalHeight;
+        off.getContext('2d').drawImage(p.img, 0, 0);
         const o = sheetOffsets[start + i] || { x: 0.5, y: 0.5, z: 1 };
         const baseScale = sheetFitSel.value === 'cover'
           ? Math.max(cellW / off.width, ch / off.height)
@@ -2911,6 +2866,8 @@
 
   function refreshSheetUI() {
     sheetPhotoCount.textContent = `선택한 사진 ${sheetPhotos.length}장`;
+    saveSheetBtn.disabled = sheetPhotos.length === 0;
+    shareSheetBtn.disabled = sheetPhotos.length === 0;
     clearSheetPhotosBtn.style.display = sheetPhotos.length ? '' : 'none';
     sheetThumbStrip.style.display = sheetPhotos.length ? 'flex' : 'none';
     sheetThumbStrip.innerHTML = '';
@@ -2954,7 +2911,6 @@
     const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="18"/><name val="맑은 고딕"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs></styleSheet>`;
     const files = [...sheetFileInput.files].filter(f => f.type.startsWith('image/'));
     sheetFileInput.value = '';
-    const wasEmpty = sheetPhotos.length === 0;
     for (const f of files) {
       const url = URL.createObjectURL(f);
       const img = new Image();
@@ -2977,13 +2933,6 @@
         sheetPhotos.push({ img, url, name: f.name || '', dataUrl });
       } else URL.revokeObjectURL(url);
     }
-    // 보드판 사진 → 갤러리 사진으로 소스가 바뀌는 첫 순간에는 이전 사진 기준의 위치·설명을 비운다
-    if (wasEmpty && sheetPhotos.length) {
-      sheetOffsets = {};
-      sheetCaptions = {};
-      sheetSelIdx = -1;
-      sheetPage = 0;
-    }
     scheduleDraftSave();
     refreshSheetUI();
     renderPreview();
@@ -3004,17 +2953,25 @@
   });
 
   function refreshSheetPreview() {
-    if (!photos.length && !sheetPhotos.length) {
+    if (!sheetPhotos.length) {
       sheetPreviewCanvas.style.display = 'none';
       sheetPageNav.style.display = 'none';
       sheetZoomBar.style.display = 'none';
+      if (sheetEmptyNote) sheetEmptyNote.style.display = 'block';
+      saveSheetBtn.disabled = true;
+      shareSheetBtn.disabled = true;
       return;
     }
+    if (sheetEmptyNote) sheetEmptyNote.style.display = 'none';
+    saveSheetBtn.disabled = false;
+    shareSheetBtn.disabled = false;
+    if (sheetSelIdx >= sheetPhotos.length) sheetSelIdx = -1;
     const pages = renderSheetCanvases();
     if (!pages.length) {
       sheetPreviewCanvas.style.display = 'none';
       sheetPageNav.style.display = 'none';
       sheetZoomBar.style.display = 'none';
+      if (sheetEmptyNote) sheetEmptyNote.style.display = 'block';
       return;
     }
     sheetPage = Math.max(0, Math.min(sheetPage, pages.length - 1));
@@ -3038,7 +2995,7 @@
       const src = getSheetSource();
       const srcLen = src.length;
       const cur = src[sheetSelIdx];
-      const thumbKey = sheetPhotos.length ? ('g:' + (cur && cur.url ? cur.url : '')) : ('b:' + (cur && cur.id !== undefined ? cur.id : sheetSelIdx));
+      const thumbKey = 'g:' + (cur && cur.url ? cur.url : '');
       if (sheetCaptionThumbKey !== thumbKey) {
         sheetCaptionThumbKey = thumbKey;
         if (cur && cur.img && cur.img.src) sheetCaptionThumb.src = cur.img.src;
@@ -3184,10 +3141,7 @@
   function sheetImgSize(idx) {
     const source = getSheetSource();
     const p = source[idx];
-    if (sheetPhotos.length) return [p.img.naturalWidth, p.img.naturalHeight];
-    const t = document.createElement('canvas');
-    drawStampedCanvas(t, p);
-    return [t.width, t.height];
+    return [p.img.naturalWidth, p.img.naturalHeight];
   }
   sheetPreviewCanvas.addEventListener('pointerdown', (e) => {
     let hit = sheetCellAt(e);
@@ -3266,7 +3220,7 @@
   }, { passive: false });
 
   shareSheetBtn.addEventListener('click', async () => {
-    if (!photos.length && !sheetPhotos.length) return;
+    if (!sheetPhotos.length) return;
     rememberSheetTitle(sheetTitleInput.value);
     const fmt = shareFormatSel.value;
     let file;
@@ -3294,7 +3248,7 @@
   });
 
   function saveSheetPdf() {
-    if (!photos.length && !sheetPhotos.length) return;
+    if (!sheetPhotos.length) return;
     rememberSheetTitle(sheetTitleInput.value);
     const pages = renderSheetCanvases();
     const blob = canvasesToPdfBlob(pages);
@@ -3305,7 +3259,7 @@
   }
 
   async function saveSheetImg() {
-    if (!photos.length && !sheetPhotos.length) return;
+    if (!sheetPhotos.length) return;
     rememberSheetTitle(sheetTitleInput.value);
     const pages = renderSheetCanvases();
     for (let i = 0; i < pages.length; i++) {
@@ -3362,10 +3316,9 @@
   function escXml(s) { return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
   function buildSheetXlsxBlob() {
-    if (!photos.length && !sheetPhotos.length) return null;
+    if (!sheetPhotos.length) return null;
     renderSheetCanvases(); // lastSheetGeom 갱신
     const g = lastSheetGeom;
-    const useRaw = sheetPhotos.length > 0;
     const source = getSheetSource();
     // 줄바꿈 제목은 엑셀에서도 줄마다 한 행씩(셀 안 줄바꿈 대신) 나눠 넣어 XML·표시가 깨지지 않게 한다
     const xlsxTitleLines = sheetTitleInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
@@ -3387,8 +3340,7 @@
       const cellHpx = g.cellH - (rowHasCaptionFor(pageStart, row) ? g.captionH : 0);
       const cellPxH = Math.round(760 * cellHpx / g.cellW);
       const off = document.createElement('canvas');
-      if (useRaw) { off.width = p.img.naturalWidth; off.height = p.img.naturalHeight; off.getContext('2d').drawImage(p.img, 0, 0); }
-      else drawStampedCanvas(off, p);
+      off.width = p.img.naturalWidth; off.height = p.img.naturalHeight; off.getContext('2d').drawImage(p.img, 0, 0);
       const c = document.createElement('canvas');
       c.width = cellPxW; c.height = cellPxH;
       const ctx = c.getContext('2d');
