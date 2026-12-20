@@ -600,7 +600,7 @@
 <main>
   <div style="display:flex; gap:8px; max-width:1100px; margin:0 auto 12px; padding:0 4px;">
     <button type="button" id="tabBoardBtn" class="btn-primary" style="flex:1; padding:12px 4px; font-size:15px; font-weight:700; white-space:nowrap;">📋 보드판</button>
-    <button type="button" id="tabSheetBtn" style="flex:1; padding:12px 4px; font-size:15px; font-weight:700; white-space:nowrap;">📄 나눠 넣기</button>
+    <button type="button" id="tabSheetBtn" style="flex:1; padding:12px 4px; font-size:15px; font-weight:700; white-space:nowrap;">📋 사진 대지</button>
   </div>
   <div id="boardTab">
   <div class="col">
@@ -730,7 +730,7 @@
   <div id="sheetTab" style="display:none; max-width:760px; margin:0 auto;">
     <section class="card">
       <div style="margin-top:14px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2);">
-        <div style="font-size:13px; font-weight:700; margin-bottom:8px;">📄 한 장에 나눠 넣기</div>
+        <div style="font-size:13px; font-weight:700; margin-bottom:8px;">📋 사진 대지</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
           <button type="button" class="btn-accent btn-sm" id="pickSheetPhotosBtn">🖼 갤러리에서 사진 선택</button>
           <span id="sheetPhotoCount" style="font-size:13px; font-weight:600;">선택한 사진 0장</span>
@@ -1898,7 +1898,7 @@
     showToast(`${photos.length}장 저장을 완료했어요!`);
   });
 
-  // ===== A4 한 장에 나눠 넣기 =====
+  // ===== 사진 대지 =====
   sheetTitleInput.value = localStorage.getItem('mb_sheet_title') || '';
   sheetTitleInput.addEventListener('input', () => {
     localStorage.setItem('mb_sheet_title', sheetTitleInput.value);
