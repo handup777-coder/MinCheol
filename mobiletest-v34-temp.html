@@ -32,7 +32,13 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
   out.style.width = Math.max(200, Math.min(700, (window.innerWidth - Math.round(W * SCALE) - 24))) + 'px';
 
   const R = { tag: W + 'x' + H, scenario, done: false, checks: [], values: {}, errors: [] };
-  function publish() { out.textContent = JSON.stringify(R, null, 1); }
+  window.__R = R;
+  function publish() {
+    // #out에는 짧은 상태 요약만 출력(전체 상세는 window.__R에서 evaluate로 읽는다)
+    try { window.__R = R; } catch (e) {}
+    const failed = R.checks.filter((c) => !c.pass).map((c) => c.name);
+    out.textContent = JSON.stringify({ tag: R.tag, scenario, done: R.done, checks: R.checks.length, passed: R.checks.length - failed.length, failed, errors: R.errors.length });
+  }
   publish();
   try { sessionStorage.setItem('mb_sw_reload', '9'); } catch (e) {}
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
