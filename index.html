@@ -2427,7 +2427,8 @@
         const rh = cellH - (has ? captionH : 0);
         rowHeights.push(rh);
         rowTops.push(yCursor);
-        yCursor += rh + gap;
+        // 설명이 있는 행도 사진 칸 + 설명 1줄을 합친 높이는 원래 cellH 그대로라 다음 행 위치가 밀리지 않는다
+        yCursor += rh + (has ? captionH : 0) + gap;
       }
       chunk.forEach((p, i) => {
         const col = i % cols, row = Math.floor(i / cols);
