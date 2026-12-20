@@ -757,7 +757,7 @@
           <button type="button" id="saveSheetImgBtn" disabled>🖼 A4 사진 저장</button>
         </div>
         <canvas id="sheetPreviewCanvas" style="display:none; width:100%; margin-top:12px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
-        <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">갤러리에서 고른 사진은 보드판 없이 그대로 들어가요. 안 고르면 위에 올린 보드 사진으로 만들어요. 사진이 분할 수보다 많으면 다음 장으로 이어져요.</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">갤러리에서 고른 사진은 보드판 없이 그대로 들어가요. 안 고르면 위에 올린 보드 사진으로 만들어요. 사진이 분할 수보다 많으면 다음 장으로 이어져요. 미리보기에서 사진을 끌면 잘리는 위치를 맞출 수 있어요.</div>
       </div>
     </section>
   </div>
@@ -890,6 +890,8 @@
   const boardTab = document.getElementById('boardTab');
   const sheetTab = document.getElementById('sheetTab');
   let sheetPhotos = []; // 갤러리에서 고른 원본 사진 { img, url }
+  let sheetOffsets = {}; // 잘리는 위치 조절 { 사진번호: {x:0~1, y:0~1} }
+  let lastSheetGeom = null;
   const toastEl = document.getElementById('toast');
   const camModal = document.getElementById('camModal');
   const camVideo = document.getElementById('camVideo');
@@ -1900,7 +1902,8 @@
         if (sheetFitSel.value === 'cover') {
           const scale = Math.max(cellW / off.width, cellH / off.height);
           const sw = cellW / scale, sh = cellH / scale;
-          const sx = (off.width - sw) / 2, sy = (off.height - sh) / 2;
+          const o = sheetOffsets[start + i] || { x: 0.5, y: 0.5 };
+          const sx = (off.width - sw) * o.x, sy = (off.height - sh) * o.y;
           ctx.drawImage(off, sx, sy, sw, sh, x, y, cellW, cellH);
           ctx.strokeStyle = '#cccccc';
           ctx.lineWidth = 2;
@@ -1917,6 +1920,7 @@
       });
       pages.push(c);
     }
+    lastSheetGeom = { W, H, margin, gap, titleH, cellW, cellH, cols, rows, per };
     return pages;
   }
 
@@ -2062,6 +2066,51 @@
   }
   tabBoardBtn.addEventListener('click', () => showTab('board'));
   tabSheetBtn.addEventListener('click', () => showTab('sheet'));
+
+  // 미리보기에서 사진 끌어서 잘리는 위치 맞추기 (첫 장 기준)
+  sheetPreviewCanvas.style.touchAction = 'none';
+  sheetPreviewCanvas.style.cursor = 'grab';
+  let sheetDrag = null;
+  sheetPreviewCanvas.addEventListener('pointerdown', (e) => {
+    if (!lastSheetGeom || sheetFitSel.value !== 'cover') return;
+    const g = lastSheetGeom;
+    const rect = sheetPreviewCanvas.getBoundingClientRect();
+    const cx = (e.clientX - rect.left) / rect.width * g.W;
+    const cy = (e.clientY - rect.top) / rect.height * g.H;
+    const col = Math.floor((cx - g.margin) / (g.cellW + g.gap));
+    const row = Math.floor((cy - g.margin - g.titleH) / (g.cellH + g.gap));
+    if (col < 0 || col >= g.cols || row < 0 || row >= g.rows) return;
+    const idx = row * g.cols + col;
+    const source = sheetPhotos.length ? sheetPhotos : photos;
+    if (idx >= Math.min(source.length, g.per)) return;
+    const p = source[idx];
+    let iw, ih;
+    if (sheetPhotos.length) { iw = p.img.naturalWidth; ih = p.img.naturalHeight; }
+    else { const t = document.createElement('canvas'); drawStampedCanvas(t, p); iw = t.width; ih = t.height; }
+    const scale = Math.max(g.cellW / iw, g.cellH / ih);
+    sheetDrag = {
+      idx, startX: e.clientX, startY: e.clientY,
+      rectW: rect.width, rectH: rect.height,
+      orig: { ...(sheetOffsets[idx] || { x: 0.5, y: 0.5 }) },
+      rangeX: iw - g.cellW / scale, rangeY: ih - g.cellH / scale, scale
+    };
+    sheetPreviewCanvas.setPointerCapture(e.pointerId);
+    sheetPreviewCanvas.style.cursor = 'grabbing';
+  });
+  sheetPreviewCanvas.addEventListener('pointermove', (e) => {
+    if (!sheetDrag || !lastSheetGeom) return;
+    const g = lastSheetGeom;
+    const dxCanvas = (e.clientX - sheetDrag.startX) / sheetDrag.rectW * g.W;
+    const dyCanvas = (e.clientY - sheetDrag.startY) / sheetDrag.rectH * g.H;
+    const o = { ...sheetDrag.orig };
+    if (sheetDrag.rangeX > 1) o.x = Math.max(0, Math.min(1, sheetDrag.orig.x - (dxCanvas / sheetDrag.scale) / sheetDrag.rangeX));
+    if (sheetDrag.rangeY > 1) o.y = Math.max(0, Math.min(1, sheetDrag.orig.y - (dyCanvas / sheetDrag.scale) / sheetDrag.rangeY));
+    sheetOffsets[sheetDrag.idx] = o;
+    refreshSheetPreview();
+  });
+  const endSheetDrag = () => { sheetDrag = null; sheetPreviewCanvas.style.cursor = 'grab'; };
+  sheetPreviewCanvas.addEventListener('pointerup', endSheetDrag);
+  sheetPreviewCanvas.addEventListener('pointercancel', endSheetDrag);
 
   saveSheetPdfBtn.addEventListener('click', () => {
     if (!photos.length && !sheetPhotos.length) return;
