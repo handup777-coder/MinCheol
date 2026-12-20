@@ -2759,17 +2759,18 @@
       recentTitleChips.appendChild(b);
     });
   }
-  function rememberSheetTitle(raw) {
+  function rememberSheetTitle(raw, deferRender) {
     const t = String(raw || '').trim();
     if (!t) return;
     const list = loadRecentSheetTitles().filter(x => x !== t);
     list.unshift(t);
     try { localStorage.setItem(SHEET_RECENT_TITLES_KEY, JSON.stringify(list.slice(0, 4))); } catch (e) {}
-    renderRecentTitleChips();
+    if (deferRender) setTimeout(renderRecentTitleChips, 220);
+    else renderRecentTitleChips();
   }
-  // 포커스가 빠지는 순간 칩을 곧바로 다시 그리면, 제목 입력 중 칩을 누를 때 blur로 칩 위치가 바뀌어 클릭이 어긋난다 → 잠시 뒤 반영
+  // 포커스가 빠지는 순간 칩을 곧바로 다시 그리면, 제목 입력 중 칩을 누를 때 blur로 칩 위치가 바뀌어 클릭이 어긋난다 → 저장은 바로, 칩 그림만 잠시 뒤 반영
   sheetTitleInput.addEventListener('blur', () => {
-    setTimeout(() => rememberSheetTitle(sheetTitleInput.value), 200);
+    rememberSheetTitle(sheetTitleInput.value, true);
   });
   renderRecentTitleChips();
 
