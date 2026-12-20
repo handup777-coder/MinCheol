@@ -93,7 +93,7 @@
     margin: 0 auto;
     padding: 14px 14px calc(24px + env(safe-area-inset-bottom));
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
   @media (min-width: 880px) {
@@ -113,6 +113,11 @@
     flex-direction: column;
     gap: 14px;
     min-width: 0;
+  }
+  /* 썸네일이 많아져도 360px 등 좁은 화면에서 페이지가 가로로 밀리지 않게(썸네일 줄 자체만 가로 스크롤) */
+  #boardTab {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .card {
