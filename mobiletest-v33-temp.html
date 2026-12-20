@@ -22,6 +22,8 @@
   const R = { scenario, done: false, checks: [], values: {}, errors: [] };
   function publish() { out.textContent = JSON.stringify(R, null, 1); }
   publish();
+  // 새 서비스워커 적용 시 앱이 스스로 새로고침하지 않게 테스트 탭에서는 막아 둔다
+  try { sessionStorage.setItem('mb_sw_reload', '9'); } catch (e) {}
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   function check(name, cond, detail) { R.checks.push({ name, pass: !!cond, detail: detail === undefined ? null : detail }); publish(); return !!cond; }
   function note(k, v) { R.values[k] = v; publish(); }
@@ -153,9 +155,10 @@
 
   async function runTests() {
     await nav('./index.html?v=33&i=1');
-    await sleep(700);
+    await sleep(2500);
     await resetAll();
-    await reload();
+    await reload(1200);
+    try { sessionStorage.setItem('mb_sw_reload', '9'); } catch (e) {}
 
     // ===== T0 기본 상태 =====
     const w0 = W(), d0 = D();
@@ -241,7 +244,7 @@
     {
       const c = D().getElementById('saveRawCamChk');
       c.checked = true;
-      c.dispatchEvent(new W().Event('change', { bubbles: true }));
+      c.dispatchEvent(new (W()).Event('change', { bubbles: true }));
       await sleep(400);
     }
     await reload();
