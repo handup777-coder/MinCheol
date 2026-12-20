@@ -618,9 +618,13 @@
   }
   .sheet-ctrl-grid3 {
     display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 0.9fr);
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 0.85fr);
     gap: 6px;
     align-items: end;
+  }
+  .sheet-ctrl-grid3 select {
+    padding-left: 6px;
+    padding-right: 6px;
   }
   .sheet-field {
     display: flex;
@@ -694,7 +698,7 @@
   }
   @media (max-width: 380px) {
     .sheet-ctrl-grid3 {
-      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.85fr);
+      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) minmax(0, 0.85fr);
       gap: 4px;
     }
     .sheet-controls select {
