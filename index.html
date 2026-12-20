@@ -599,8 +599,8 @@
 
 <main>
   <div style="display:flex; gap:8px; max-width:1100px; margin:0 auto 12px; padding:0 4px;">
-    <button type="button" id="tabBoardBtn" class="btn-primary" style="flex:1; padding:12px; font-size:15px; font-weight:700;">📋 보드판</button>
-    <button type="button" id="tabSheetBtn" style="flex:1; padding:12px; font-size:15px; font-weight:700;">📄 나눠 넣기</button>
+    <button type="button" id="tabBoardBtn" class="btn-primary" style="flex:1; padding:12px 4px; font-size:15px; font-weight:700; white-space:nowrap;">📋 보드판</button>
+    <button type="button" id="tabSheetBtn" style="flex:1; padding:12px 4px; font-size:15px; font-weight:700; white-space:nowrap;">📄 나눠 넣기</button>
   </div>
   <div id="boardTab">
   <div class="col">
@@ -767,6 +767,11 @@
           <button type="button" class="btn-primary" id="saveSheetPdfBtn" disabled>📄 PDF 저장</button>
           <button type="button" id="saveSheetImgBtn" disabled>🖼 사진 저장</button>
           <button type="button" id="saveSheetXlsxBtn" disabled>📊 엑셀 저장</button>
+          <select id="shareFormatSel" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px;">
+            <option value="pdf" selected>PDF로 공유</option>
+            <option value="img">사진으로 공유</option>
+            <option value="xlsx">엑셀로 공유</option>
+          </select>
           <button type="button" class="btn-kakao" id="shareSheetBtn" disabled>📤 공유하기</button>
         </div>
         <div id="sheetPageNav" style="display:none; gap:8px; align-items:center; justify-content:center; margin-top:12px;">
@@ -906,6 +911,7 @@
   const sheetOrientSel = document.getElementById('sheetOrientSel');
   const saveSheetXlsxBtn = document.getElementById('saveSheetXlsxBtn');
   const shareSheetBtn = document.getElementById('shareSheetBtn');
+  const shareFormatSel = document.getElementById('shareFormatSel');
   const sheetPreviewCanvas = document.getElementById('sheetPreviewCanvas');
   const sheetPageNav = document.getElementById('sheetPageNav');
   const sheetPrevPageBtn = document.getElementById('sheetPrevPageBtn');
@@ -1931,24 +1937,24 @@
         } else {
           drawStampedCanvas(off, p);
         }
-        if (sheetFitSel.value === 'cover') {
-          const o = sheetOffsets[start + i] || { x: 0.5, y: 0.5, z: 1 };
-          const scale = Math.max(cellW / off.width, cellH / off.height) * (o.z || 1);
-          const sw = cellW / scale, sh = cellH / scale;
-          const sx = (off.width - sw) * o.x, sy = (off.height - sh) * o.y;
-          ctx.drawImage(off, sx, sy, sw, sh, x, y, cellW, cellH);
-          ctx.strokeStyle = '#cccccc';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(x, y, cellW, cellH);
-        } else {
-          const scale = Math.min(cellW / off.width, cellH / off.height);
-          const dw = off.width * scale, dh = off.height * scale;
-          const dx = x + (cellW - dw) / 2, dy = y + (cellH - dh) / 2;
-          ctx.drawImage(off, dx, dy, dw, dh);
-          ctx.strokeStyle = '#cccccc';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(dx, dy, dw, dh);
-        }
+        const o = sheetOffsets[start + i] || { x: 0.5, y: 0.5, z: 1 };
+        const baseScale = sheetFitSel.value === 'cover'
+          ? Math.max(cellW / off.width, cellH / off.height)
+          : Math.min(cellW / off.width, cellH / off.height);
+        const scale = baseScale * (o.z || 1);
+        const dw = off.width * scale, dh = off.height * scale;
+        const dx = x + (cellW - dw) * o.x, dy = y + (cellH - dh) * o.y;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, cellW, cellH);
+        ctx.clip();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x, y, cellW, cellH);
+        ctx.drawImage(off, dx, dy, dw, dh);
+        ctx.restore();
+        ctx.strokeStyle = '#cccccc';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, cellW, cellH);
       });
       pages.push(c);
     }
@@ -2147,7 +2153,6 @@
     return [t.width, t.height];
   }
   sheetPreviewCanvas.addEventListener('pointerdown', (e) => {
-    if (sheetFitSel.value !== 'cover') return;
     const hit = sheetCellAt(e);
     if (!hit) return;
     sheetPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -2159,11 +2164,13 @@
       const pts = [...sheetPointers.values()];
       sheetDrag = { mode: 'pinch', idx: hit.idx, orig: o, startDist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) };
     } else {
-      const scale = Math.max(g.cellW / iw, g.cellH / ih) * (o.z || 1);
+      const baseScale = sheetFitSel.value === 'cover' ? Math.max(g.cellW / iw, g.cellH / ih) : Math.min(g.cellW / iw, g.cellH / ih);
+      const scale = baseScale * (o.z || 1);
       sheetDrag = {
         mode: 'drag', idx: hit.idx, startX: e.clientX, startY: e.clientY,
         rectW: hit.rect.width, rectH: hit.rect.height, orig: o,
-        rangeX: iw - g.cellW / scale, rangeY: ih - g.cellH / scale, scale
+        // 칸-사진 크기 차이(캔버스 px). 음수면 사진이 칸보다 커서 잘리는 상태
+        diffX: g.cellW - iw * scale, diffY: g.cellH - ih * scale
       };
     }
     sheetPreviewCanvas.style.cursor = 'grabbing';
@@ -2175,7 +2182,7 @@
     if (sheetDrag.mode === 'pinch' && sheetPointers.size >= 2) {
       const pts = [...sheetPointers.values()];
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      const z = Math.max(1, Math.min(4, (sheetDrag.orig.z || 1) * dist / Math.max(1, sheetDrag.startDist)));
+      const z = Math.max(0.3, Math.min(4, (sheetDrag.orig.z || 1) * dist / Math.max(1, sheetDrag.startDist)));
       sheetOffsets[sheetDrag.idx] = { ...sheetDrag.orig, z };
       refreshSheetPreview();
       return;
@@ -2184,8 +2191,8 @@
     const dxCanvas = (e.clientX - sheetDrag.startX) / sheetDrag.rectW * g.W;
     const dyCanvas = (e.clientY - sheetDrag.startY) / sheetDrag.rectH * g.H;
     const o = { ...sheetDrag.orig };
-    if (sheetDrag.rangeX > 1) o.x = Math.max(0, Math.min(1, sheetDrag.orig.x - (dxCanvas / sheetDrag.scale) / sheetDrag.rangeX));
-    if (sheetDrag.rangeY > 1) o.y = Math.max(0, Math.min(1, sheetDrag.orig.y - (dyCanvas / sheetDrag.scale) / sheetDrag.rangeY));
+    if (Math.abs(sheetDrag.diffX) > 1) o.x = Math.max(0, Math.min(1, sheetDrag.orig.x + dxCanvas / sheetDrag.diffX));
+    if (Math.abs(sheetDrag.diffY) > 1) o.y = Math.max(0, Math.min(1, sheetDrag.orig.y + dyCanvas / sheetDrag.diffY));
     sheetOffsets[sheetDrag.idx] = o;
     refreshSheetPreview();
   });
@@ -2202,28 +2209,39 @@
     refreshSheetPreview();
   });
   sheetPreviewCanvas.addEventListener('wheel', (e) => {
-    if (sheetFitSel.value !== 'cover') return;
     const hit = sheetCellAt(e);
     if (!hit) return;
     e.preventDefault();
     const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[hit.idx] || {}) };
-    o.z = Math.max(1, Math.min(4, (o.z || 1) * (e.deltaY < 0 ? 1.1 : 0.9)));
+    o.z = Math.max(0.3, Math.min(4, (o.z || 1) * (e.deltaY < 0 ? 1.1 : 0.9)));
     sheetOffsets[hit.idx] = o;
     refreshSheetPreview();
   }, { passive: false });
 
   shareSheetBtn.addEventListener('click', async () => {
     if (!photos.length && !sheetPhotos.length) return;
-    const pages = renderSheetCanvases();
-    const blob = canvasesToPdfBlob(pages);
-    const file = new File([blob], `${sheetBaseName()}.pdf`, { type: 'application/pdf' });
+    const fmt = shareFormatSel.value;
+    let file;
+    if (fmt === 'xlsx') {
+      const blob = buildSheetXlsxBlob();
+      if (!blob) return;
+      file = new File([blob], `${sheetBaseName()}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    } else if (fmt === 'img') {
+      const pages = renderSheetCanvases();
+      const blob = await new Promise(res => pages[sheetPage].toBlob(res, 'image/jpeg', 0.92));
+      file = new File([blob], `${sheetBaseName()}.jpg`, { type: 'image/jpeg' });
+    } else {
+      const pages = renderSheetCanvases();
+      const blob = canvasesToPdfBlob(pages);
+      file = new File([blob], `${sheetBaseName()}.pdf`, { type: 'application/pdf' });
+    }
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: sheetBaseName() }); } catch (e) {}
     } else {
-      const url = URL.createObjectURL(blob);
-      triggerDownloadUrl(url, `${sheetBaseName()}.pdf`);
+      const url = URL.createObjectURL(file);
+      triggerDownloadUrl(url, file.name);
       setTimeout(() => URL.revokeObjectURL(url), 4000);
-      showToast('공유가 안 되는 환경이라 PDF로 저장했어요');
+      showToast('공유가 안 되는 환경이라 파일로 저장했어요');
     }
   });
 
@@ -2293,8 +2311,8 @@
   }
   function escXml(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
-  saveSheetXlsxBtn.addEventListener('click', () => {
-    if (!photos.length && !sheetPhotos.length) return;
+  function buildSheetXlsxBlob() {
+    if (!photos.length && !sheetPhotos.length) return null;
     renderSheetCanvases(); // lastSheetGeom 갱신
     const g = lastSheetGeom;
     const useRaw = sheetPhotos.length > 0;
@@ -2311,16 +2329,13 @@
       c.width = cellPxW; c.height = cellPxH;
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cellPxW, cellPxH);
-      if (sheetFitSel.value === 'cover') {
-        const o = sheetOffsets[idx] || { x: 0.5, y: 0.5, z: 1 };
-        const scale = Math.max(cellPxW / off.width, cellPxH / off.height) * (o.z || 1);
-        const sw = cellPxW / scale, sh = cellPxH / scale;
-        ctx.drawImage(off, (off.width - sw) * o.x, (off.height - sh) * o.y, sw, sh, 0, 0, cellPxW, cellPxH);
-      } else {
-        const scale = Math.min(cellPxW / off.width, cellPxH / off.height);
-        const dw = off.width * scale, dh = off.height * scale;
-        ctx.drawImage(off, (cellPxW - dw) / 2, (cellPxH - dh) / 2, dw, dh);
-      }
+      const o = sheetOffsets[idx] || { x: 0.5, y: 0.5, z: 1 };
+      const baseScale = sheetFitSel.value === 'cover'
+        ? Math.max(cellPxW / off.width, cellPxH / off.height)
+        : Math.min(cellPxW / off.width, cellPxH / off.height);
+      const scale = baseScale * (o.z || 1);
+      const dw = off.width * scale, dh = off.height * scale;
+      ctx.drawImage(off, (cellPxW - dw) * o.x, (cellPxH - dh) * o.y, dw, dh);
       return canvasJpegBytes(c);
     });
     // 배치: 제목 1행 + 사진 행들 (페이지마다 반복)
@@ -2369,11 +2384,15 @@
       { name: 'xl/drawings/_rels/drawing1.xml.rels', bytes: enc.encode(drawingRels) },
       ...media.map((b, i) => ({ name: `xl/media/image${i + 1}.jpg`, bytes: b }))
     ];
-    const blob = zipStore(files);
+    return zipStore(files);
+  }
+  saveSheetXlsxBtn.addEventListener('click', () => {
+    const blob = buildSheetXlsxBlob();
+    if (!blob) return;
     const url = URL.createObjectURL(blob);
     triggerDownloadUrl(url, `${sheetBaseName()}.xlsx`);
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    showToast(`엑셀 파일을 저장했어요 (사진 ${source.length}장)`);
+    showToast('엑셀 파일을 저장했어요');
   });
 
   syncOptUI();
