@@ -26,6 +26,7 @@
     --kakao-text: #191919;
     --danger: #dc2626;
     --success: #16a34a;
+    --banner-bg: #e8f0ff;
     --radius: 12px;
     --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
   }
@@ -40,6 +41,7 @@
       --accent: #3b82f6;
       --accent-2: #60a5fa;
       --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+      --banner-bg: #182a45;
     }
   }
 
@@ -169,6 +171,77 @@
     margin: 4px 0 0;
     font-size: 12px;
     color: var(--text-muted);
+  }
+  .save-raw-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+  }
+  .save-raw-opt input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  /* 임시저장 복구 배너 */
+  #draftRestoreBanner {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    grid-column: 1 / -1;
+    position: sticky;
+    top: 60px;
+    z-index: 30;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1.5px solid var(--accent-2);
+    border-radius: 12px;
+    background: var(--banner-bg);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.16);
+  }
+  #draftRestoreBanner.show {
+    display: flex;
+  }
+  .draft-banner-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+  }
+  .draft-banner-text {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.45;
+    color: var(--text);
+  }
+  .draft-banner-close {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    font-size: 18px;
+    line-height: 1.2;
+    border-radius: 8px;
+  }
+  .draft-banner-actions {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+  }
+  .draft-banner-actions button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 9px 8px;
+    font-size: 13px;
+    white-space: nowrap;
   }
   .btn-row {
     display: flex;
@@ -745,7 +818,7 @@
   .sheet-zb-row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     width: 100%;
     min-width: 0;
     max-width: 100%;
@@ -764,8 +837,10 @@
   }
   .sheet-zb-btn {
     flex: 0 0 auto;
-    font-size: 16px;
-    padding: 6px 10px;
+    font-size: 17px;
+    padding: 5px 10px;
+    min-width: 40px;
+    min-height: 38px;
   }
   #sheetZoomVal {
     flex: 0 0 auto;
@@ -776,18 +851,48 @@
   }
   .sheet-zb-move-btn {
     flex: 1 1 0;
-    padding: 8px 4px;
+    padding: 7px 4px;
     font-size: 13px;
     white-space: nowrap;
   }
   .sheet-zb-move-btn:disabled {
     opacity: .4;
   }
-  .sheet-zb-zoom-toggle {
-    flex: 0 0 auto;
-    padding: 8px 10px;
-    font-size: 13px;
-    white-space: nowrap;
+  /* 확대·축소 줄은 접기/펼치기 없이 항상 기본 노출 */
+  #sheetZoomPanel {
+    display: flex;
+  }
+  /* 설명 입력 독: 미니 바 + 입력칸 + 빠른 라벨(작업 전/중/후) 묶음 */
+  #sheetCaptionDock {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* 자판이 올라오면 visualViewport 하단 바로 위에 고정 */
+  #sheetCaptionDock.dock-fixed {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(calc(100vw - 16px), 740px);
+    max-width: none;
+    bottom: 0;
+    z-index: 70;
+    padding: 6px 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 6px 22px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(15, 23, 42, 0.04);
+  }
+  #sheetCaptionDock.dock-fixed .sheet-caption-thumb {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+  }
+  #sheetCaptionDock.dock-fixed .sheet-caption-tag {
+    padding: 6px 2px;
   }
   /* 설명 입력 바로 위: 현재 선택 사진 미니 바 (썸네일·순번·이전/다음) */
   #sheetCaptionPhotoBar {
@@ -820,7 +925,7 @@
   }
   .sheet-caption-nav-btn {
     flex: 0 0 auto;
-    padding: 8px 8px;
+    padding: 7px 8px;
     font-size: 13px;
     white-space: nowrap;
   }
@@ -896,6 +1001,16 @@
 </header>
 
 <main>
+  <div id="draftRestoreBanner" role="status" aria-live="polite" aria-hidden="true">
+    <div class="draft-banner-head">
+      <span class="draft-banner-text" id="draftRestoreText">이전 작업이 남아 있어요</span>
+      <button type="button" class="draft-banner-close" id="draftBannerCloseBtn" aria-label="닫기" title="닫기">×</button>
+    </div>
+    <div class="draft-banner-actions">
+      <button type="button" class="btn-primary" id="draftResumeBtn">이어서 하기</button>
+      <button type="button" id="draftResetBtn">새로 시작</button>
+    </div>
+  </div>
   <div class="top-tabs" role="tablist" aria-label="화면 선택">
     <button type="button" id="tabBoardBtn" class="btn-primary" role="tab" aria-selected="true">📋 보드판</button>
     <button type="button" id="tabSheetBtn" role="tab" aria-selected="false">📋 사진 대지</button>
@@ -913,6 +1028,7 @@
           <button type="button" class="btn-primary btn-sm" id="pickFilesBtn">🖼 사진 여러 장 선택</button>
           <button type="button" class="btn-accent btn-sm" id="takePhotoBtn">📷 사진 바로 찍기</button>
         </div>
+        <label class="save-raw-opt" id="saveRawCamLabel"><input type="checkbox" id="saveRawCamChk" checked> 찍은 원본도 폰에 저장</label>
         <p>여기를 누르거나 사진을 끌어다 놓으세요</p>
         <input type="file" id="fileInput" accept="image/*" multiple hidden>
         <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
@@ -1104,28 +1220,29 @@
         </div>
         <canvas id="sheetPreviewCanvas" style="display:none; width:100%; margin-top:8px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
         <div id="sheetEmptyNote" style="display:block; margin-top:10px; padding:20px 12px; border:1px dashed var(--border); border-radius:10px; text-align:center; font-size:13px; color:var(--text-muted); line-height:1.55; box-sizing:border-box; max-width:100%;">갤러리에서 고른 사진으로 대지를 만들어요. (저장한 보드 사진도 갤러리에서 불러올 수 있어요)</div>
-        <div id="sheetZoomBar" style="display:none; flex-direction:column; gap:6px; align-items:stretch; margin-top:10px; width:100%; min-width:0; max-width:100%; box-sizing:border-box;">
-          <div class="sheet-zb-row" id="sheetCaptionPhotoBar">
-            <img id="sheetCaptionThumb" class="sheet-caption-thumb" alt="선택한 사진 썸네일">
-            <span id="sheetCaptionPos" class="sheet-caption-pos">- / -</span>
-            <button type="button" class="btn-sm sheet-caption-nav-btn" id="sheetPrevPhotoBtn" title="이전 사진 (설명 입력 유지)" aria-label="이전 사진">◀ 이전</button>
-            <button type="button" class="btn-sm sheet-caption-nav-btn" id="sheetNextPhotoBtn" title="다음 사진 (설명 입력 유지)" aria-label="다음 사진">다음 ▶</button>
-          </div>
-          <div class="sheet-zb-row">
-            <input type="text" id="sheetCaptionInput" placeholder="사진 설명 한 줄 입력" maxlength="40" enterkeyhint="next">
-          </div>
-          <div class="sheet-zb-row sheet-zb-quick">
-            <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 전">작업 전</button>
-            <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 중">작업 중</button>
-            <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 후">작업 후</button>
+        <div id="sheetZoomBar" style="display:none; flex-direction:column; gap:5px; align-items:stretch; margin-top:10px; width:100%; min-width:0; max-width:100%; box-sizing:border-box;">
+          <div id="sheetCaptionDock">
+            <div class="sheet-zb-row" id="sheetCaptionPhotoBar">
+              <img id="sheetCaptionThumb" class="sheet-caption-thumb" alt="선택한 사진 썸네일">
+              <span id="sheetCaptionPos" class="sheet-caption-pos">- / -</span>
+              <button type="button" class="btn-sm sheet-caption-nav-btn" id="sheetPrevPhotoBtn" title="이전 사진 (설명 입력 유지)" aria-label="이전 사진">◀ 이전</button>
+              <button type="button" class="btn-sm sheet-caption-nav-btn" id="sheetNextPhotoBtn" title="다음 사진 (설명 입력 유지)" aria-label="다음 사진">다음 ▶</button>
+            </div>
+            <div class="sheet-zb-row">
+              <input type="text" id="sheetCaptionInput" placeholder="사진 설명 한 줄 입력" maxlength="40" enterkeyhint="next">
+            </div>
+            <div class="sheet-zb-row sheet-zb-quick">
+              <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 전">작업 전</button>
+              <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 중">작업 중</button>
+              <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 후">작업 후</button>
+            </div>
           </div>
           <div class="sheet-zb-row sheet-zb-order-row">
             <span class="sheet-zb-label sheet-zb-order-label">순서</span>
             <button type="button" class="btn-sm sheet-zb-move-btn" id="sheetMovePrevBtn" title="사진 순서 앞으로" aria-label="사진 순서 앞으로">◀ 앞</button>
             <button type="button" class="btn-sm sheet-zb-move-btn" id="sheetMoveNextBtn" title="사진 순서 뒤로" aria-label="사진 순서 뒤로">뒤 ▶</button>
-            <button type="button" class="btn-sm sheet-zb-zoom-toggle" id="sheetZoomToggleBtn" aria-expanded="false" aria-controls="sheetZoomPanel" title="확대·축소 조절 펼치기/접기">🔍 100% ▾</button>
           </div>
-          <div class="sheet-zb-row" id="sheetZoomPanel" style="display:none;">
+          <div class="sheet-zb-row" id="sheetZoomPanel">
             <span id="sheetSelLabel" class="sheet-zb-label">사진 선택</span>
             <button type="button" class="btn-sm sheet-zb-btn" id="sheetZoomOutBtn" aria-label="축소">−</button>
             <input type="range" id="sheetZoomRange" min="20" max="400" value="100">
@@ -1280,8 +1397,7 @@
   const sheetZoomOutBtn = document.getElementById('sheetZoomOutBtn');
   const sheetZoomInBtn = document.getElementById('sheetZoomInBtn');
   const sheetZoomPanel = document.getElementById('sheetZoomPanel');
-  const sheetZoomToggleBtn = document.getElementById('sheetZoomToggleBtn');
-  let sheetZoomOpen = false; // 확대·축소 조절 줄 펼침 상태(기본 접힘)
+  const sheetCaptionDock = document.getElementById('sheetCaptionDock');
   const sheetMovePrevBtn = document.getElementById('sheetMovePrevBtn');
   const sheetMoveNextBtn = document.getElementById('sheetMoveNextBtn');
   const sheetCaptionThumb = document.getElementById('sheetCaptionThumb');
@@ -1304,7 +1420,22 @@
   const camVideo = document.getElementById('camVideo');
   const camCloseBtn = document.getElementById('camCloseBtn');
   const camShootBtn = document.getElementById('camShootBtn');
+  const saveRawCamChk = document.getElementById('saveRawCamChk');
+  const saveRawCamLabel = document.getElementById('saveRawCamLabel');
+  const draftRestoreBanner = document.getElementById('draftRestoreBanner');
+  const draftRestoreText = document.getElementById('draftRestoreText');
+  const draftResumeBtn = document.getElementById('draftResumeBtn');
+  const draftResetBtn = document.getElementById('draftResetBtn');
+  const draftBannerCloseBtn = document.getElementById('draftBannerCloseBtn');
   let camStream = null;
+
+  // 촬영 원본도 폰에 저장 체크박스: 기본 ON, localStorage('mb_save_raw_cam')에 기억('0'만 OFF)
+  try { saveRawCamChk.checked = localStorage.getItem('mb_save_raw_cam') !== '0'; } catch (e) { saveRawCamChk.checked = true; }
+  saveRawCamChk.addEventListener('change', () => {
+    try { localStorage.setItem('mb_save_raw_cam', saveRawCamChk.checked ? '1' : '0'); } catch (e) {}
+  });
+  // 드롭존 안 체크박스를 눌렀을 때 드롭존의 파일 선택창이 열리지 않게 한다
+  saveRawCamLabel.addEventListener('click', (e) => e.stopPropagation());
 
   let toastTimer = null;
   function showToast(msg) {
@@ -1404,6 +1535,7 @@
   let draftTimer = null;
   let draftSuspended = false; // 복구가 끝나기 전에는 되덮어쓰지 않는다
   let draftChain = Promise.resolve();
+  let pendingDraft = null; // 복구 배너에서 선택을 기다리는 임시저장 데이터
 
   function queueDraftOp(fn) {
     draftChain = draftChain.then(fn).catch(() => {});
@@ -1450,9 +1582,67 @@
     });
   }
 
+  function draftCounts(draft) {
+    const p = (draft && Array.isArray(draft.photos)) ? draft.photos.filter(x => x && x.dataUrl).length : 0;
+    const s = (draft && Array.isArray(draft.sheetPhotos)) ? draft.sheetPhotos.filter(x => x && x.dataUrl).length : 0;
+    return { photos: p, sheet: s, total: p + s };
+  }
+
+  function showDraftBanner(draft) {
+    pendingDraft = draft;
+    draftSuspended = true; // 사용자가 선택하기 전에는 기존 임시저장을 덮어쓰지 않는다
+    const c = draftCounts(draft);
+    draftRestoreText.textContent = (c.photos && c.sheet)
+      ? `이전 작업(보드판 ${c.photos}장 · 사진 대지 ${c.sheet}장)이 남아 있어요`
+      : `이전 작업(총 ${c.total}장)이 남아 있어요`;
+    draftRestoreBanner.classList.add('show');
+    draftRestoreBanner.setAttribute('aria-hidden', 'false');
+  }
+
+  function hideDraftBanner() {
+    draftRestoreBanner.classList.remove('show');
+    draftRestoreBanner.setAttribute('aria-hidden', 'true');
+  }
+
+  // 배너에서 선택하기 전에 새 사진을 먼저 추가하면: 배너만 닫고 이전 작업은 날리지 않고 먼저 복구한 뒤 새 사진을 이어 붙인다
+  async function takeOverPendingDraft() {
+    if (!pendingDraft) return;
+    const draft = pendingDraft;
+    pendingDraft = null;
+    hideDraftBanner();
+    await applyDraftData(draft);
+  }
+
+  async function resumePendingDraft() {
+    const draft = pendingDraft;
+    hideDraftBanner();
+    if (!draft) return;
+    pendingDraft = null;
+    await applyDraftData(draft);
+  }
+
+  draftResumeBtn.addEventListener('click', () => { resumePendingDraft(); });
+  draftBannerCloseBtn.addEventListener('click', () => { resumePendingDraft(); });
+  draftResetBtn.addEventListener('click', () => {
+    let ok = false;
+    try { ok = window.confirm('이전 작업 사진을 모두 지우고 새로 시작할까요?'); } catch (e) { ok = false; }
+    if (!ok) return; // 취소하면 배너를 그대로 유지
+    pendingDraft = null;
+    hideDraftBanner();
+    draftSuspended = false;
+    clearDraftNow();
+  });
+
+  // 앱 로드 시: 남아 있는 임시저장이 있으면 바로 복구하지 않고 복구 배너를 먼저 띄운다
   async function restoreDraft() {
     let draft = null;
     try { draft = await mbDraftDB.get(); } catch (e) { draft = null; }
+    if (!draft || typeof draft !== 'object') return;
+    if (draftCounts(draft).total < 1) return;
+    showDraftBanner(draft);
+  }
+
+  async function applyDraftData(draft) {
     if (!draft || typeof draft !== 'object') return;
     draftSuspended = true;
     try {
@@ -1508,11 +1698,14 @@
       renderPreview();
       refreshSheetUI();
       if (sheetTab.style.display !== 'none') refreshSheetPreview();
-      if (photos.length) showToast(`이전 작업 사진 ${photos.length}장을 불러왔어요`);
+      const rp = restoredPhotos.length, rs = restoredSheet.length;
+      if (rp && rs) showToast(`이전 작업을 불러왔어요 (보드판 ${rp}장 · 사진 대지 ${rs}장)`);
+      else if (rp || rs) showToast(`이전 작업 사진 ${rp || rs}장을 불러왔어요`);
     } catch (e) {
       // 복구에 실패해도 빈 화면으로 안전하게 이어 간다
     } finally {
       draftSuspended = false;
+      pendingDraft = null;
     }
   }
 
@@ -1873,15 +2066,17 @@
     const finish = () => {
       finished++;
       if (finished !== files.length) return;
-      // 로딩이 끝난 순서가 아니라 선택한 원래 순서대로 photos에 넣는다
-      results.forEach(item => { if (item) photos.push(item); });
-      if (activeIdx === -1) activeIdx = 0;
-      if (selectLast) activeIdx = photos.length - 1;
-      scheduleDraftSave();
-      renderThumbs();
-      renderRowsEditor();
-      renderPreview();
-      showToast(`사진 ${results.filter(Boolean).length}장을 불러왔어요`);
+      takeOverPendingDraft().then(() => {
+        // 로딩이 끝난 순서가 아니라 선택한 원래 순서대로 photos에 넣는다
+        results.forEach(item => { if (item) photos.push(item); });
+        if (activeIdx === -1) activeIdx = 0;
+        if (selectLast) activeIdx = photos.length - 1;
+        scheduleDraftSave();
+        renderThumbs();
+        renderRowsEditor();
+        renderPreview();
+        showToast(`사진 ${results.filter(Boolean).length}장을 불러왔어요`);
+      });
     };
     files.forEach((file, index) => {
       const reader = new FileReader();
@@ -1931,18 +2126,20 @@
   function addCameraPhoto(dataUrl) {
     const img = new Image();
     img.onload = () => {
-      photos.push({
-        id: Date.now() + Math.random(),
-        name: 'camera_' + Date.now() + '.jpg',
-        img,
-        rows: null,
-        annotations: []
+      takeOverPendingDraft().then(() => {
+        photos.push({
+          id: Date.now() + Math.random(),
+          name: 'camera_' + Date.now() + '.jpg',
+          img,
+          rows: null,
+          annotations: []
+        });
+        activeIdx = photos.length - 1;
+        scheduleDraftSave();
+        renderThumbs();
+        renderRowsEditor();
+        renderPreview();
       });
-      activeIdx = photos.length - 1;
-      scheduleDraftSave();
-      renderThumbs();
-      renderRowsEditor();
-      renderPreview();
     };
     img.src = dataUrl;
   }
@@ -2003,10 +2200,11 @@
     }
     closeCamModal();
     if (dataUrl) {
-      // 촬영한 원본(보드판·표시 없는 카메라 화면 그대로)을 그 자리에서 바로 다운로드 폴더·갤러리로 저장한다
-      try { triggerDownloadUrl(dataUrl, originalPhotoFileName()); } catch (e) {}
+      // '찍은 원본도 폰에 저장'이 켜져 있을 때만 촬영 원본을 바로 다운로드 폴더·갤러리로 저장한다
+      const saveRaw = !!saveRawCamChk.checked;
+      if (saveRaw) { try { triggerDownloadUrl(dataUrl, originalPhotoFileName()); } catch (e) {} }
       addCameraPhoto(dataUrl);
-      showToast('사진을 1장 촬영했어요 (원본 자동 저장)');
+      showToast(saveRaw ? '사진을 1장 촬영했어요 (원본 자동 저장)' : '사진을 1장 촬영했어요 (앱에만 추가)');
     } else {
       showToast('사진을 찍지 못했어요. 다시 시도해 주세요');
     }
@@ -2588,6 +2786,59 @@
   sheetMovePrevBtn.addEventListener('click', () => moveSheetPhoto(-1));
   sheetMoveNextBtn.addEventListener('click', () => moveSheetPhoto(1));
 
+  // ===== 자판 위 미니 바 + 설명 입력 고정 (visualViewport 기준) =====
+  let sheetDockFixed = false;
+  let sheetDockHoldFocus = false; // ◀ 이전/다음 ▶, [작업 전/중/후] 버튼 탭으로 포커스를 유지하는 동안
+  function sheetKeyboardOpen() {
+    const vv = window.visualViewport;
+    if (!vv) return false;
+    return (window.innerHeight - vv.height) > 80;
+  }
+  function updateSheetDockPosition() {
+    const vv = window.visualViewport;
+    if (!vv || !sheetCaptionDock) return;
+    const bottom = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+    sheetCaptionDock.style.bottom = bottom + 'px';
+  }
+  function fixSheetCaptionDock() {
+    if (!sheetCaptionDock) return;
+    if (!sheetDockFixed) {
+      sheetDockFixed = true;
+      sheetCaptionDock.classList.add('dock-fixed');
+    }
+    updateSheetDockPosition();
+    // 고정 바가 하단 콘텐츠를 가리지 않게 사진 대지 탭에 고정 바 높이만큼 여백 확보
+    const h = sheetCaptionDock.offsetHeight || 0;
+    sheetTab.style.paddingBottom = (h + 24) + 'px';
+  }
+  function unfixSheetCaptionDock() {
+    if (!sheetCaptionDock) return;
+    if (!sheetDockFixed && !sheetCaptionDock.classList.contains('dock-fixed') && !sheetTab.style.paddingBottom) return;
+    sheetDockFixed = false;
+    sheetCaptionDock.classList.remove('dock-fixed');
+    sheetCaptionDock.style.bottom = '';
+    sheetTab.style.paddingBottom = '';
+  }
+  function syncSheetCaptionDock() {
+    if (!sheetCaptionDock) return;
+    const focused = document.activeElement === sheetCaptionInput || sheetDockHoldFocus;
+    if (focused && sheetKeyboardOpen() && sheetTab.style.display !== 'none') fixSheetCaptionDock();
+    else unfixSheetCaptionDock();
+  }
+  sheetCaptionInput.addEventListener('focus', syncSheetCaptionDock);
+  sheetCaptionInput.addEventListener('blur', () => {
+    if (sheetDockHoldFocus) return;
+    setTimeout(() => {
+      if (sheetDockHoldFocus) return;
+      if (document.activeElement !== sheetCaptionInput) unfixSheetCaptionDock();
+    }, 0);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncSheetCaptionDock);
+    window.visualViewport.addEventListener('scroll', () => { if (sheetDockFixed) updateSheetDockPosition(); });
+  }
+  window.addEventListener('resize', syncSheetCaptionDock);
+
   // ===== 사진 이동(◀ 이전 / 다음 ▶): 설명 입력 중 자판을 내리지 않고 다른 사진으로 넘긴다 =====
   let sheetCaptionThumbKey = '';
   let sheetNavKeepFocus = false;
@@ -2605,12 +2856,15 @@
     // pointerdown/mousedown 기본 동작을 막아 버튼을 눌러도 입력칸 포커스(모바일 자판)가 유지되게 한다
     btn.addEventListener('pointerdown', (e) => {
       sheetNavKeepFocus = (document.activeElement === sheetCaptionInput);
+      sheetDockHoldFocus = sheetNavKeepFocus || sheetDockFixed;
       e.preventDefault();
     });
     btn.addEventListener('mousedown', (e) => { e.preventDefault(); });
+    btn.addEventListener('pointercancel', () => { sheetDockHoldFocus = false; });
     btn.addEventListener('click', () => {
-      const keep = sheetNavKeepFocus || document.activeElement === sheetCaptionInput;
+      const keep = sheetNavKeepFocus || sheetDockHoldFocus || document.activeElement === sheetCaptionInput;
       sheetNavKeepFocus = false;
+      sheetDockHoldFocus = false;
       if (!selectSheetPhoto(dir)) return;
       if (keep) {
         sheetCaptionInput.focus();
@@ -2618,6 +2872,7 @@
           const L = sheetCaptionInput.value.length;
           sheetCaptionInput.setSelectionRange(L, L);
         } catch (e) {}
+        syncSheetCaptionDock();
       }
     });
   }
@@ -2637,7 +2892,30 @@
     syncCaptionTagButtons();
     refreshSheetPreview();
   });
-  sheetCaptionTagBtns.forEach(b => b.addEventListener('click', () => applySheetCaptionTag(b.dataset.tag)));
+  sheetCaptionTagBtns.forEach(b => {
+    // pointerdown 기본 동작을 막아 [작업 전/중/후] 버튼을 눌러도 입력칸 포커스(자판·고정 바)가 유지되게 한다
+    b.addEventListener('pointerdown', (e) => {
+      sheetDockHoldFocus = (document.activeElement === sheetCaptionInput || sheetDockFixed);
+      sheetNavKeepFocus = (document.activeElement === sheetCaptionInput);
+      e.preventDefault();
+    });
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('pointercancel', () => { sheetDockHoldFocus = false; });
+    b.addEventListener('click', () => {
+      const keep = sheetDockHoldFocus || sheetNavKeepFocus || document.activeElement === sheetCaptionInput;
+      sheetDockHoldFocus = false;
+      sheetNavKeepFocus = false;
+      applySheetCaptionTag(b.dataset.tag);
+      if (keep) {
+        sheetCaptionInput.focus();
+        try {
+          const L = sheetCaptionInput.value.length;
+          sheetCaptionInput.setSelectionRange(L, L);
+        } catch (e) {}
+        syncSheetCaptionDock();
+      }
+    });
+  });
 
   function renderSheetCanvases() {
     const per = Number(sheetLayoutSel.value) || 4;
@@ -2921,6 +3199,7 @@
   pickSheetPhotosBtn.addEventListener('click', () => sheetFileInput.click());
   // 보드판 탭의 photos를 drawStampedCanvas()로 렌더링한 완성본(보드판 포함)으로 사진 대지에 수동으로 가져온다
   importBoardPhotosBtn.addEventListener('click', async () => {
+    await takeOverPendingDraft();
     if (!photos.length) { showToast('보드판에 사진이 없어요'); return; }
     const added = [];
     for (const p of photos.slice()) {
@@ -2945,6 +3224,7 @@
     const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="18"/><name val="맑은 고딕"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs></styleSheet>`;
     const files = [...sheetFileInput.files].filter(f => f.type.startsWith('image/'));
     sheetFileInput.value = '';
+    await takeOverPendingDraft();
     for (const f of files) {
       const url = URL.createObjectURL(f);
       const img = new Image();
@@ -2980,9 +3260,9 @@
     sheetCaptions = {};
     sheetSelIdx = -1;
     sheetPage = 0;
-    sheetZoomOpen = false;
     sheetCaptionThumbKey = '';
     sheetCaptionInput.value = '';
+    unfixSheetCaptionDock();
     // 보드판 photos는 건드리지 않고, 사진 대지가 비었다는 상태를 IndexedDB draft에 즉시 반영한다
     if (photos.length) saveDraftNow();
     else clearDraftNow();
@@ -2992,10 +3272,8 @@
   });
 
   function syncSheetZoomPanel() {
-    const z = (sheetSelIdx >= 0 && (sheetOffsets[sheetSelIdx] || {}).z) || 1;
-    sheetZoomPanel.style.display = sheetZoomOpen ? 'flex' : 'none';
-    sheetZoomToggleBtn.setAttribute('aria-expanded', String(sheetZoomOpen));
-    sheetZoomToggleBtn.textContent = `🔍 ${Math.round(z * 100)}% ${sheetZoomOpen ? '▴' : '▾'}`;
+    // 확대·축소 줄은 접기/펼치기 없이 항상 기본 노출된다
+    sheetZoomPanel.style.display = 'flex';
   }
   function refreshSheetPreview() {
     if (!sheetPhotos.length) {
@@ -3003,8 +3281,7 @@
       sheetPageNav.style.display = 'none';
       sheetZoomBar.style.display = 'none';
       if (sheetEmptyNote) sheetEmptyNote.style.display = 'block';
-      sheetZoomOpen = false;
-      sheetZoomPanel.style.display = 'none';
+      unfixSheetCaptionDock();
       saveSheetBtn.disabled = true;
       shareSheetBtn.disabled = true;
       return;
@@ -3038,7 +3315,7 @@
       pctx.strokeRect(g.margin + col * (g.cellW + g.gap), ry, g.cellW, rh);
     }
     sheetZoomBar.style.display = sheetSelIdx >= 0 ? 'flex' : 'none';
-    if (sheetSelIdx < 0) { sheetZoomOpen = false; sheetZoomPanel.style.display = 'none'; }
+    if (sheetSelIdx < 0) unfixSheetCaptionDock();
     if (sheetSelIdx >= 0) {
       const src = getSheetSource();
       const srcLen = src.length;
@@ -3079,10 +3356,6 @@
   sheetZoomRange.addEventListener('input', () => setSheetZoom(Number(sheetZoomRange.value) / 100));
   sheetZoomOutBtn.addEventListener('click', () => setSheetZoom(((sheetOffsets[sheetSelIdx] || {}).z || 1) * 0.85));
   sheetZoomInBtn.addEventListener('click', () => setSheetZoom(((sheetOffsets[sheetSelIdx] || {}).z || 1) * 1.18));
-  sheetZoomToggleBtn.addEventListener('click', () => {
-    sheetZoomOpen = !sheetZoomOpen;
-    syncSheetZoomPanel();
-  });
   // 사진 맞춤은 항상 '칸에 꽉 채우기'로 시작한다 (예전에 '사진 전체 보이기'로 저장된 값이 남아 있어도 무시)
   localStorage.removeItem('mb_sheet_fit');
   sheetFitSel.value = 'cover';
@@ -3160,6 +3433,7 @@
     tabSheetBtn.classList.toggle('btn-primary', sheet);
     tabBoardBtn.setAttribute('aria-selected', String(!sheet));
     tabSheetBtn.setAttribute('aria-selected', String(sheet));
+    if (!sheet) { sheetDockHoldFocus = false; unfixSheetCaptionDock(); }
     if (sheet) refreshSheetPreview();
   }
   tabBoardBtn.addEventListener('click', () => showTab('board'));
