@@ -714,6 +714,23 @@
         <button type="button" class="btn-primary" id="saveOneBtn" disabled>💾 현재 사진 저장</button>
         <button type="button" id="saveAllBtn" disabled>📦 전체 사진 저장</button>
       </div>
+      <div style="margin-top:14px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2);">
+        <div style="font-size:13px; font-weight:700; margin-bottom:8px;">📄 A4 한 장에 나눠 넣기</div>
+        <input type="text" id="sheetTitleInput" placeholder="맨 위 제목 (예: 12월 20일 현장 점검 사진)" style="width:100%; box-sizing:border-box; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px; margin-bottom:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <label for="sheetLayoutSel" style="font-size:13px; font-weight:600;">몇 분할</label>
+          <select id="sheetLayoutSel" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px;">
+            <option value="1">1장 (한 장에 1개)</option>
+            <option value="2">2분할</option>
+            <option value="4" selected>4분할 (2×2)</option>
+            <option value="6">6분할 (2×3)</option>
+            <option value="9">9분할 (3×3)</option>
+          </select>
+          <button type="button" class="btn-primary" id="saveSheetPdfBtn" disabled>📄 A4 PDF 저장</button>
+          <button type="button" id="saveSheetImgBtn" disabled>🖼 A4 사진 저장</button>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">사진이 분할 수보다 많으면 다음 장으로 이어져요. 제목은 비워도 돼요.</div>
+      </div>
       <div style="margin-top:12px;">
         <div style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">보드 내용 요약 (길게 눌러 복사)</div>
         <pre id="textSummaryBox" style="margin:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2); font-family:inherit; font-size:12px; line-height:1.45; white-space:pre-wrap; user-select:text; -webkit-user-select:text;"></pre>
@@ -833,6 +850,10 @@
   const textSummaryBox = document.getElementById('textSummaryBox');
   const saveOneBtn = document.getElementById('saveOneBtn');
   const saveAllBtn = document.getElementById('saveAllBtn');
+  const sheetTitleInput = document.getElementById('sheetTitleInput');
+  const sheetLayoutSel = document.getElementById('sheetLayoutSel');
+  const saveSheetPdfBtn = document.getElementById('saveSheetPdfBtn');
+  const saveSheetImgBtn = document.getElementById('saveSheetImgBtn');
   const toastEl = document.getElementById('toast');
   const camModal = document.getElementById('camModal');
   const camVideo = document.getElementById('camVideo');
@@ -1136,6 +1157,8 @@
     copyImgBtn.disabled = !hasPhotos;
     saveOneBtn.disabled = !hasPhotos;
     saveAllBtn.disabled = !hasPhotos;
+    saveSheetPdfBtn.disabled = !hasPhotos;
+    saveSheetImgBtn.disabled = !hasPhotos;
 
     const rows = getActiveRows();
     textSummaryBox.textContent = rows.map(r => `[${r.label}] ${r.value}`).join('\n');
@@ -1786,6 +1809,138 @@
       await new Promise(r => setTimeout(r, 320));
     }
     showToast(`${photos.length}장 저장을 완료했어요!`);
+  });
+
+  // ===== A4 한 장에 나눠 넣기 =====
+  sheetTitleInput.value = localStorage.getItem('mb_sheet_title') || '';
+  sheetTitleInput.addEventListener('input', () => {
+    localStorage.setItem('mb_sheet_title', sheetTitleInput.value);
+  });
+  sheetLayoutSel.value = localStorage.getItem('mb_sheet_layout') || '4';
+  sheetLayoutSel.addEventListener('change', () => {
+    localStorage.setItem('mb_sheet_layout', sheetLayoutSel.value);
+  });
+
+  const SHEET_LAYOUTS = { '1': [1, 1], '2': [1, 2], '4': [2, 2], '6': [2, 3], '9': [3, 3] };
+
+  function renderSheetCanvases() {
+    const per = Number(sheetLayoutSel.value) || 4;
+    const [cols, rows] = SHEET_LAYOUTS[String(per)] || [2, 2];
+    const W = 1748, H = 2480; // A4 200dpi
+    const margin = 90, gap = 36;
+    const title = sheetTitleInput.value.trim();
+    const titleH = title ? 150 : 30;
+    const cellW = (W - margin * 2 - gap * (cols - 1)) / cols;
+    const cellH = (H - margin - titleH - gap * (rows - 1) - 60) / rows;
+    const pages = [];
+    for (let start = 0; start < photos.length; start += per) {
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+      if (title) {
+        ctx.fillStyle = '#111111';
+        ctx.font = '700 64px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(title, W / 2, margin + 55, W - margin * 2);
+      }
+      const chunk = photos.slice(start, start + per);
+      chunk.forEach((p, i) => {
+        const col = i % cols, row = Math.floor(i / cols);
+        const x = margin + col * (cellW + gap);
+        const y = margin + titleH + row * (cellH + gap);
+        const off = document.createElement('canvas');
+        drawStampedCanvas(off, p);
+        const scale = Math.min(cellW / off.width, cellH / off.height);
+        const dw = off.width * scale, dh = off.height * scale;
+        const dx = x + (cellW - dw) / 2, dy = y + (cellH - dh) / 2;
+        ctx.drawImage(off, dx, dy, dw, dh);
+        ctx.strokeStyle = '#cccccc';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(dx, dy, dw, dh);
+      });
+      pages.push(c);
+    }
+    return pages;
+  }
+
+  function sheetBaseName() {
+    const t = sheetTitleInput.value.trim().replace(/[\\/:*?"<>|\r\n]+/g, '-').slice(0, 40);
+    return t || `현장사진_A4_${todayStr()}`;
+  }
+
+  // JPEG 이미지를 그대로 넣는 최소 PDF 만들기 (외부 라이브러리 없이 오프라인 동작)
+  function canvasesToPdfBlob(canvases) {
+    const enc = new TextEncoder();
+    const parts = [];
+    const offsets = [];
+    let pos = 0;
+    const push = (data) => {
+      const bytes = typeof data === 'string' ? enc.encode(data) : data;
+      parts.push(bytes);
+      pos += bytes.length;
+    };
+    const obj = (num, body) => {
+      offsets[num] = pos;
+      push(`${num} 0 obj\n`);
+      if (typeof body === 'function') body(); else push(body);
+      push('\nendobj\n');
+    };
+    const jpegs = canvases.map(c => {
+      const b64 = c.toDataURL('image/jpeg', 0.92).split(',')[1];
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    });
+    const n = canvases.length;
+    // 객체 번호: 1=Catalog, 2=Pages, 페이지 i: 3+i*3=Page, 4+i*3=Contents, 5+i*3=Image
+    push('%PDF-1.4\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    const kids = canvases.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+    obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${n} >>`);
+    canvases.forEach((c, i) => {
+      const pageNum = 3 + i * 3, contNum = 4 + i * 3, imgNum = 5 + i * 3;
+      obj(pageNum, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im${i} ${imgNum} 0 R >> >> /Contents ${contNum} 0 R >>`);
+      const content = `q 595.28 0 0 841.89 0 0 cm /Im${i} Do Q`;
+      obj(contNum, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+      obj(imgNum, () => {
+        push(`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegs[i].length} >>\nstream\n`);
+        push(jpegs[i]);
+        push('\nendstream');
+      });
+    });
+    const total = 3 + n * 3;
+    const xrefPos = pos;
+    push(`xref\n0 ${total}\n0000000000 65535 f \n`);
+    for (let i = 1; i < total; i++) {
+      push(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+    }
+    push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+
+  saveSheetPdfBtn.addEventListener('click', () => {
+    if (!photos.length) return;
+    const pages = renderSheetCanvases();
+    const blob = canvasesToPdfBlob(pages);
+    const url = URL.createObjectURL(blob);
+    triggerDownloadUrl(url, `${sheetBaseName()}.pdf`);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast(`A4 ${pages.length}장 PDF를 저장했어요`);
+  });
+
+  saveSheetImgBtn.addEventListener('click', async () => {
+    if (!photos.length) return;
+    const pages = renderSheetCanvases();
+    for (let i = 0; i < pages.length; i++) {
+      const suffix = pages.length > 1 ? `_${i + 1}` : '';
+      triggerDownloadUrl(pages[i].toDataURL('image/jpeg', 0.92), `${sheetBaseName()}${suffix}.jpg`);
+      await new Promise(r => setTimeout(r, 320));
+    }
+    showToast(`A4 ${pages.length}장 사진을 저장했어요`);
   });
 
   syncOptUI();
