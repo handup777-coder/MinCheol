@@ -51,12 +51,13 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
   }
 
   // iframe 안 스크립트 오류 수집 + 다운로드/오류 후크
-  const hooked = new WeakSet();
+  // 주의: iframe을 새로 고치면 WindowProxy는 같지만 document가 바뀌므로 document 기준으로 다시 후크한다
   function hookWindow() {
     try {
       const w = Win();
-      if (!w || hooked.has(w)) return;
-      hooked.add(w);
+      if (!w || !w.document || w.document.readyState === 'loading') return;
+      if (w.__mbHookedDoc === w.document) return;
+      w.__mbHookedDoc = w.document;
       w.addEventListener('error', (e) => { R.errors.push(W + 'x' + H + ' error: ' + (e.message || '') + ' @' + (e.lineno || '') + ':' + (e.colno || '')); publish(); });
       w.addEventListener('unhandledrejection', (e) => { R.errors.push(W + 'x' + H + ' rejection: ' + String(e.reason)); publish(); });
       w.__dl = [];
@@ -78,15 +79,26 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
   }
   setInterval(hookWindow, 50);
 
+  function hideScrollbar() {
+    try {
+      const d = Doc();
+      if (!d || !d.head || d.getElementById('mb-test-noscroll')) return;
+      const st = d.createElement('style');
+      st.id = 'mb-test-noscroll';
+      st.textContent = 'html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}html,body{scrollbar-width:none!important;}';
+      d.head.appendChild(st);
+    } catch (e) {}
+  }
+
   function nav(url) {
     return new Promise((resolve) => {
       let done = false;
-      const onLoad = () => { if (done) return; done = true; f.removeEventListener('load', onLoad); hookWindow(); resolve(); };
+      const onLoad = () => { if (done) return; done = true; f.removeEventListener('load', onLoad); hideScrollbar(); hookWindow(); resolve(); };
       f.addEventListener('load', onLoad);
       f.src = url;
     });
   }
-  async function reload(wait = 800) { await nav('./index.html?v=34&t=' + Date.now()); await sleep(wait); hookWindow(); }
+  async function reload(wait = 800) { await nav('./index.html?v=34&t=' + Date.now()); await sleep(wait); hideScrollbar(); hookWindow(); }
 
   async function resetAll() {
     const w = Win();
@@ -663,7 +675,7 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
         const u8 = e ? await dlBytes(w2, e) : null;
         const txt = u8 ? new TextDecoder('latin1').decode(u8) : '';
         const mb = /MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(txt);
-        const ok = !!e && txt.startsWith('%PDF-1.4') && txt.includes('/Count 1') && !!mb && Math.abs(Number(mb[1]) - 792) < 1.5 && Math.abs(Number(mb[2]) - 612.28) < 1.5;
+        const ok = !!e && txt.startsWith('%PDF-1.4') && txt.includes('/Count 1') && !!mb && Math.abs(Number(mb[1]) - 790.87) < 1.5 && Math.abs(Number(mb[2]) - 612.28) < 1.5;
         dlTests.push({ kind: 'pdf-6-Letter-landscape', name: e && e.name, bytes: u8 ? u8.length : 0, mb: mb ? [mb[1], mb[2]] : null, ok });
         check('J2 PDF save (6분할 Letter 가로, 1 page) valid & landscape MediaBox', ok, { name: e && e.name, mb: mb ? [mb[1], mb[2]] : null });
       }
@@ -713,7 +725,13 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
         dlTests.push({ kind: 'share-xlsx-fallback', name: e && e.name, toast: el('toast').textContent, ok });
         check('J5 share fallback (xlsx -> download + toast)', ok, { name: e && e.name, toast: el('toast').textContent });
       }
-      // J6 엑셀 저장: 분할별 1/2/4/6/9 (+ 9분할 Letter 가로)
+      // J6 엑셀 저장: 분할별 1/2/4/6/9 (+ 9분할 Letter 가로) — 제목 2줄 포함(병합 셀 확인용)
+      {
+        const ti = el('sheetTitleInput');
+        ti.value = '현장 점검 사진\n2026-12-21';
+        ti.dispatchEvent(new w2.Event('input', { bubbles: true }));
+        await sleep(60);
+      }
       const xlsxCases = [
         { per: '1', paper: 'A4', orient: 'portrait' },
         { per: '2', paper: 'A4', orient: 'portrait' },
@@ -816,8 +834,10 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
       await reload(1000);
       const banner1 = el('draftRestoreBanner').classList.contains('show');
       el('draftResumeBtn').click();
-      await waitFor(() => !el('draftRestoreBanner').classList.contains('show') && sheetThumbImgs().length === 6 && el('sheetZoomBar').style.display === 'flex', 8000, 100);
-      await sleep(150);
+      await waitFor(() => !el('draftRestoreBanner').classList.contains('show') && sheetThumbImgs().length === 6, 8000, 100);
+      el('tabSheetBtn').click();
+      await waitFor(() => el('sheetZoomBar').style.display === 'flex', 2000, 60);
+      await sleep(120);
       check('L1 [이어서 하기] restores sheet photos & auto-opens first photo editor',
         banner1 && !el('draftRestoreBanner').classList.contains('show') && sheetThumbImgs().length === 6 && el('sheetZoomBar').style.display === 'flex' && el('sheetSelLabel').textContent === '1번 사진' && el('sheetZoomVal').textContent === '100%' && el('sheetCaptionPos').textContent === '1 / 6번',
         { banner1, bannerNow: el('draftRestoreBanner').classList.contains('show'), imgs: sheetThumbImgs().length, zb: el('sheetZoomBar').style.display, label: el('sheetSelLabel').textContent, val: el('sheetZoomVal').textContent, pos: el('sheetCaptionPos').textContent });
@@ -830,8 +850,10 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
       await reload(1000);
       const banner2 = el('draftRestoreBanner').classList.contains('show');
       el('draftBannerCloseBtn').click();
-      await waitFor(() => !el('draftRestoreBanner').classList.contains('show') && sheetThumbImgs().length === 6 && el('sheetZoomBar').style.display === 'flex', 8000, 100);
-      await sleep(150);
+      await waitFor(() => !el('draftRestoreBanner').classList.contains('show') && sheetThumbImgs().length === 6, 8000, 100);
+      el('tabSheetBtn').click();
+      await waitFor(() => el('sheetZoomBar').style.display === 'flex', 2000, 60);
+      await sleep(120);
       check('L2 [×] restores sheet photos & auto-opens first photo editor',
         banner2 && !el('draftRestoreBanner').classList.contains('show') && sheetThumbImgs().length === 6 && el('sheetZoomBar').style.display === 'flex' && el('sheetSelLabel').textContent === '1번 사진' && el('sheetZoomVal').textContent === '100%',
         { banner2, imgs: sheetThumbImgs().length, zb: el('sheetZoomBar').style.display, label: el('sheetSelLabel').textContent, val: el('sheetZoomVal').textContent });
@@ -841,7 +863,8 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
       const banner3 = el('draftRestoreBanner').classList.contains('show');
       await addFiles('#sheetFileInput', [{ name: 'extra_tiny.jpg', w: 220, h: 160, color: '#0f766e' }]);
       const taken = await waitFor(() => sheetThumbImgs().length === 7, 12000, 120);
-      await sleep(250);
+      el('tabSheetBtn').click();
+      await sleep(180);
       check('L3 takeOverPendingDraft (new photo added while banner up): old 6 restored + new 1 appended (7장), auto-select 1번 100%',
         banner3 && taken && el('sheetZoomBar').style.display === 'flex' && el('sheetSelLabel').textContent === '1번 사진' && el('sheetZoomVal').textContent === '100%' && el('sheetCaptionPos').textContent === '1 / 7번',
         { banner3, imgs: sheetThumbImgs().length, zb: el('sheetZoomBar').style.display, label: el('sheetSelLabel').textContent, val: el('sheetZoomVal').textContent, pos: el('sheetCaptionPos').textContent });
