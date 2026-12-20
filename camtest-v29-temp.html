@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>민철보드 카메라 경로 검증용 임시 페이지 (v29)</title>
+<style>html,body{margin:0;height:100%;overflow:hidden} iframe{width:100%;height:100%;border:0} #out{position:fixed;left:0;bottom:0;z-index:99;background:#fff;font:12px monospace;white-space:pre-wrap;max-height:40%;overflow:auto;margin:0}</style>
+</head>
+<body>
+<iframe id="f" src="./index.html?camtest=v29"></iframe>
+<pre id="out">pending</pre>
+<script>
+(function () {
+  const out = document.getElementById('out');
+  const state = { ready: false, downloads: [], err: null };
+  function publish() { out.textContent = JSON.stringify(state); }
+  publish();
+  const f = document.getElementById('f');
+  f.addEventListener('load', () => {
+    try {
+      const w = f.contentWindow;
+      const c = document.createElement('canvas');
+      c.width = 640; c.height = 360;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#00c853'; ctx.fillRect(0, 0, 640, 360);
+      ctx.fillStyle = '#d50000'; ctx.fillRect(20, 20, 120, 60);
+      w.__testCanvas = c;
+      w.navigator.mediaDevices.getUserMedia = async () => c.captureStream(30);
+      const origClick = w.HTMLAnchorElement.prototype.click;
+      w.HTMLAnchorElement.prototype.click = function () {
+        if (this.download) {
+          const item = { download: this.download, href: this.href };
+          try {
+            const img = new w.Image();
+            const done = new Promise((res) => { img.onload = res; img.onerror = res; });
+            img.src = this.href;
+            const p = done.then(() => {
+              try {
+                const cv = w.document.createElement('canvas');
+                cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+                const cx = cv.getContext('2d');
+                cx.drawImage(img, 0, 0);
+                const pick = (x, y) => Array.from(cx.getImageData(x, y, 1, 1).data);
+                item.width = img.naturalWidth; item.height = img.naturalHeight;
+                item.markerRGB = pick(50, 40);
+                item.cornerBR = pick(600, 330);
+                item.centerRGB = pick(320, 180);
+              } catch (e) { item.sampleErr = String(e); }
+            });
+            state.downloads.push(item);
+            p.then(publish);
+          } catch (e) {
+            item.err = String(e);
+            state.downloads.push(item);
+          }
+        }
+        // 실제 다운로드도 그대로 실행
+        return origClick.apply(this, arguments);
+      };
+      state.ready = true;
+    } catch (e) { state.err = String(e); }
+    publish();
+  });
+})();
+</script>
+</body>
+</html>
