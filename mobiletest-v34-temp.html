@@ -816,7 +816,7 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
               const m = get('xl/media/image' + i + '.jpg');
               if (!m || m.data[0] !== 0xFF || m.data[1] !== 0xD8) { r.mediaOk = false; break; }
             }
-            r.pageSetupOk = sheetXml.includes('<pageSetup paperSize="' + ({ A4: 9, A3: 8, B4: 12, Letter: 1 }[xc.paper]) + '" orientation="' + xc.orient + '"');
+            r.pageSetupOk = sheetXml.includes('<pageSetup paperSize="' + ({ A4: 9, A3: 8, B4: 12, Letter: 1 }[xc.paper]) + '" orientation="' + xc.orient + '" fitToWidth="1" fitToHeight="0"/>') && !/<pageSetup[^>]*fitToPage=/.test(sheetXml) && sheetXml.indexOf('<pageMargins ') < sheetXml.indexOf('<pageSetup ') && sheetXml.indexOf('<sheetData>') < sheetXml.indexOf('<pageMargins ');
           } catch (err) {
             r.parseErr = String(err);
           }
