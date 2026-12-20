@@ -919,7 +919,8 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
     const ti = el('sheetTitleInput');
     ti.value = '12월 21일 현장 점검 사진';
     ti.dispatchEvent(new w.Event('input', { bubbles: true }));
-    setSel('sheetLayoutSel', '4');
+    setSel('sheetLayoutSel', qs.get('layout') || '4');
+    setSel('sheetOrientSel', qs.get('orient') || 'landscape');
     await sleep(80);
     const cap = el('sheetCaptionInput');
     cap.value = '[작업 전] 지하주차장 배관 점검';
@@ -929,9 +930,14 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
     await sleep(200);
     const scrollTo = qs.get('scroll') || 'preview';
     if (scrollTo === 'preview') {
-      const cv = el('sheetPreviewCanvas');
-      const top = cv.getBoundingClientRect().top + w.scrollY - 8;
-      w.scrollTo(0, Math.max(0, top - 190));
+      // 페이지 넘김 줄과 미리보기·자동 열린 편집 패널(zoom bar)이 한 화면에 들어오게 스크롤
+      const nav = el('sheetPageNav');
+      const zb = el('sheetZoomBar');
+      const navTop = nav.getBoundingClientRect().top + w.scrollY;
+      const zbBottom = zb.getBoundingClientRect().bottom + w.scrollY;
+      let y = Math.max(0, navTop - 64);
+      if (zbBottom - y > w.innerHeight - 4) y = Math.max(0, zbBottom - w.innerHeight + 8);
+      w.scrollTo(0, y);
     } else if (scrollTo === 'top') {
       w.scrollTo(0, 0);
     }
