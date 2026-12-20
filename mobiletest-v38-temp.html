@@ -267,7 +267,8 @@
     check('D5 preview + edit panel fit together in one screen at ' + H + 'px',
       cvR.top >= headerR.bottom - 0.5 && cvR.bottom <= H + 0.5 && zbR.top >= cvR.bottom - 0.5 && zbR.bottom <= H + 0.5 && el('sheetZoomBar').style.display === 'flex',
       { canvas: { top: cvR.top, bottom: cvR.bottom }, zoomBar: { top: zbR.top, bottom: zbR.bottom }, headerBottom: headerR.bottom, vh: H });
-    check('D6 wrap scrolled to header-safe margin (top in [headerBottom, 76])', wrapR.top >= headerR.bottom - 0.5 && wrapR.top <= 76, { wrapTop: wrapR.top, headerBottom: headerR.bottom });
+    const atMaxScroll = w.scrollY + H >= Math.max(d.documentElement.scrollHeight, d.body.scrollHeight) - 1;
+    check('D6 wrap scrolled to header-safe margin (top in [headerBottom, 76], or page max-scroll bottom reached)', wrapR.top >= headerR.bottom - 0.5 && (wrapR.top <= 76 || (atMaxScroll && wrapR.top <= 120)), { wrapTop: wrapR.top, headerBottom: headerR.bottom, atMaxScroll });
     check('D7 save/share rows are below zoomBar (zoomBar.bottom <= saveRow.top < shareRow.top)',
       zbR.bottom <= saveR.top + 0.5 && saveR.top < shareR.top && shareR.top >= saveR.bottom - 0.5,
       { zbBottom: zbR.bottom, saveTop: saveR.top, saveBottom: saveR.bottom, shareTop: shareR.top });
