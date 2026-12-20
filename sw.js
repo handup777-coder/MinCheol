@@ -1,10 +1,11 @@
 // 민철보드 - 오프라인 지원 서비스 워커
+// v17: A4 나눠 넣기 제목 가변 크기(꽉 차게) + 여백 축소(margin 56, gap 24, 하단 대칭)
 // v16: A4 미리보기 사진 맞춤을 항상 '꽉 채우기'로 시작, 축소 최소 0.2 유지(칸 선택·확대 슬라이더 포함)
 // v6: 하위 앱(/MinCheol/notice/) 요청은 건드리지 않음 + 캐시 정리는 자기 캐시만
 // v5: 앱 이름을 '민철보드'로 변경, 캐시 이름 갱신
 // v3: HTML(index.html/루트)은 네트워크 우선으로 최신 버전을 먼저 받고, 오프라인일 때만 캐시 사용
 //     manifest/icon 같은 정적 자산은 기존처럼 캐시 우선
-const CACHE_NAME = 'mincheol-board-v16';
+const CACHE_NAME = 'mincheol-board-v17';
 const ASSETS = [
   './',
   './index.html',
