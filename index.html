@@ -1943,11 +1943,9 @@
     const titleFontCss = (px) => `700 ${px}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
     let titleFont = 0, lineH = 0, titleH = 10;
     if (titleLines.length) {
-      // 줄 수와 가장 긴 줄 폭에 맞춘 가변 글자 크기
-      // 1줄은 아주 크게(세로 A4 기준 약 140px), 줄이 늘수록 사진 칸을 덜 누르도록 상한을 낮춘다
-      const cap1 = Math.floor(Math.min(W * 0.085, H * 0.062));
-      const capRatio = [1, 0.78, 0.68, 0.6, 0.55, 0.5];
-      const maxFont = Math.round(cap1 * (capRatio[titleLines.length - 1] || 0.5));
+      // 가변 글자 크기: 줄 수(1줄이든 여러 줄이든)와 상관없이 같은 기본 상한(세로 A4 기준 약 140px)을 쓰고,
+      // 오직 가장 긴 한 줄의 가로 폭이 안쪽 폭(maxTitleW)을 넘을 때만 그 폭에 맞춰 줄인다 (폴더 출력물끼리 크기 일관성)
+      const maxFont = Math.floor(Math.min(W * 0.085, H * 0.062));
       const minFont = 50;
       const mctx = document.createElement('canvas').getContext('2d');
       const widestAt = (px) => {
