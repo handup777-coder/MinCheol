@@ -783,7 +783,7 @@
         <div id="sheetZoomBar" style="display:none; gap:8px; align-items:center; margin-top:10px;">
           <span id="sheetSelLabel" style="font-size:13px; font-weight:700; white-space:nowrap;">사진 선택</span>
           <button type="button" class="btn-sm" id="sheetZoomOutBtn" style="font-size:16px; padding:6px 12px;">−</button>
-          <input type="range" id="sheetZoomRange" min="30" max="400" value="100" style="flex:1;">
+          <input type="range" id="sheetZoomRange" min="20" max="400" value="100" style="flex:1;">
           <button type="button" class="btn-sm" id="sheetZoomInBtn" style="font-size:16px; padding:6px 12px;">+</button>
           <span id="sheetZoomVal" style="font-size:13px; font-weight:600; min-width:44px; text-align:right;">100%</span>
         </div>
@@ -2135,16 +2135,17 @@
   function setSheetZoom(z) {
     if (sheetSelIdx < 0) return;
     const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[sheetSelIdx] || {}) };
-    o.z = Math.max(0.3, Math.min(4, z));
+    o.z = Math.max(0.2, Math.min(4, z));
     sheetOffsets[sheetSelIdx] = o;
     refreshSheetPreview();
   }
   sheetZoomRange.addEventListener('input', () => setSheetZoom(Number(sheetZoomRange.value) / 100));
   sheetZoomOutBtn.addEventListener('click', () => setSheetZoom(((sheetOffsets[sheetSelIdx] || {}).z || 1) * 0.85));
   sheetZoomInBtn.addEventListener('click', () => setSheetZoom(((sheetOffsets[sheetSelIdx] || {}).z || 1) * 1.18));
-  sheetFitSel.value = localStorage.getItem('mb_sheet_fit') || 'cover';
+  // 사진 맞춤은 항상 '칸에 꽉 채우기'로 시작한다 (예전에 '사진 전체 보이기'로 저장된 값이 남아 있어도 무시)
+  localStorage.removeItem('mb_sheet_fit');
+  sheetFitSel.value = 'cover';
   sheetFitSel.addEventListener('change', () => {
-    localStorage.setItem('mb_sheet_fit', sheetFitSel.value);
     refreshSheetPreview();
   });
   sheetLayoutSel.addEventListener('change', refreshSheetPreview);
@@ -2181,7 +2182,7 @@
     if (col < 0 || col >= g.cols || row < 0 || row >= g.rows) return null;
     const idx = sheetPage * g.per + row * g.cols + col;
     const source = sheetPhotos.length ? sheetPhotos : photos;
-    if (idx >= Math.min(source.length, g.per)) return null;
+    if (idx >= source.length) return null;
     return { idx, rect };
   }
   function sheetImgSize(idx) {
@@ -2227,7 +2228,7 @@
     if (sheetDrag.mode === 'pinch' && sheetPointers.size >= 2) {
       const pts = [...sheetPointers.values()];
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      const z = Math.max(0.3, Math.min(4, (sheetDrag.orig.z || 1) * dist / Math.max(1, sheetDrag.startDist)));
+      const z = Math.max(0.2, Math.min(4, (sheetDrag.orig.z || 1) * dist / Math.max(1, sheetDrag.startDist)));
       sheetOffsets[sheetDrag.idx] = { ...sheetDrag.orig, z };
       refreshSheetPreview();
       return;
@@ -2258,7 +2259,7 @@
     if (!hit) return;
     e.preventDefault();
     const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[hit.idx] || {}) };
-    o.z = Math.max(0.3, Math.min(4, (o.z || 1) * (e.deltaY < 0 ? 1.1 : 0.9)));
+    o.z = Math.max(0.2, Math.min(4, (o.z || 1) * (e.deltaY < 0 ? 1.1 : 0.9)));
     sheetOffsets[hit.idx] = o;
     refreshSheetPreview();
   }, { passive: false });
