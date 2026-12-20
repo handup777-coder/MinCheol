@@ -47,6 +47,7 @@
   html, body {
     margin: 0;
     padding: 0;
+    overflow-x: clip;
     background: var(--bg);
     color: var(--text);
     font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
@@ -606,6 +607,9 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
   }
   .sheet-ctrl-settings {
     display: flex;
@@ -615,6 +619,8 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--surface);
+    min-width: 0;
+    max-width: 100%;
   }
   .sheet-ctrl-grid3 {
     display: grid;
@@ -657,6 +663,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
+    max-width: 100%;
   }
   .sheet-fit-row label {
     flex: 0 0 auto;
@@ -667,18 +675,23 @@
   .sheet-fit-row select {
     flex: 1 1 0;
     width: auto;
+    min-width: 0;
+    max-width: 100%;
   }
   /* 저장 행·공유 행 공통 2칸(왼쪽 select flex 1 + 오른쪽 버튼 flex 1.2) — 위아래 세로 정렬 */
   .sheet-ctrl-save,
   .sheet-ctrl-share {
     display: flex;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
   }
   .sheet-ctrl-save select,
   .sheet-ctrl-share select {
     flex: 1 1 0;
     width: auto;
     min-width: 0;
+    max-width: 100%;
   }
   .sheet-ctrl-save button,
   .sheet-ctrl-share button {
@@ -712,6 +725,19 @@
       padding: 9px 2px;
       font-size: 12px;
     }
+  }
+  /* 사진 대지 확대 슬라이더·썸네일 줄이 좁은 화면에서 넘치지 않게 */
+  #sheetZoomBar {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #sheetZoomRange {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #sheetThumbStrip {
+    min-width: 0;
+    max-width: 100%;
   }
 </style>
 </head>
@@ -855,7 +881,7 @@
     </section>
   </div>
   </div>
-  <div id="sheetTab" style="display:none; max-width:760px; margin:0 auto;">
+  <div id="sheetTab" style="display:none; width:100%; min-width:0; max-width:760px; margin:0 auto;">
     <section class="card">
       <div style="margin-top:14px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2);">
         <div style="font-size:13px; font-weight:700; margin-bottom:8px;">📋 사진 대지</div>
@@ -865,7 +891,7 @@
           <button type="button" class="btn-sm" id="clearSheetPhotosBtn" style="display:none;">비우기</button>
           <input type="file" id="sheetFileInput" accept="image/*" multiple hidden>
         </div>
-        <div id="sheetThumbStrip" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:8px;"></div>
+        <div id="sheetThumbStrip" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:8px; min-width:0; max-width:100%;"></div>
         <textarea id="sheetTitleInput" rows="2" placeholder="맨 위 제목 (Enter로 줄바꿈 · 예: 12월 20일 현장 점검 사진)" style="display:block; width:100%; box-sizing:border-box; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px; line-height:1.45; margin-bottom:8px; resize:vertical; min-height:46px;"></textarea>
         <!-- 1단: 설정 (분할·용지·방향 + 사진 맞춤) -->
         <div class="sheet-controls">
@@ -931,10 +957,10 @@
           <button type="button" class="btn-sm" id="sheetNextPageBtn">다음 장 ▶</button>
         </div>
         <canvas id="sheetPreviewCanvas" style="display:none; width:100%; margin-top:8px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
-        <div id="sheetZoomBar" style="display:none; gap:8px; align-items:center; margin-top:10px;">
+        <div id="sheetZoomBar" style="display:none; gap:8px; align-items:center; margin-top:10px; min-width:0; max-width:100%;">
           <span id="sheetSelLabel" style="font-size:13px; font-weight:700; white-space:nowrap;">사진 선택</span>
           <button type="button" class="btn-sm" id="sheetZoomOutBtn" style="font-size:16px; padding:6px 12px;">−</button>
-          <input type="range" id="sheetZoomRange" min="20" max="400" value="100" style="flex:1;">
+          <input type="range" id="sheetZoomRange" min="20" max="400" value="100" style="flex:1; min-width:0; max-width:100%;">
           <button type="button" class="btn-sm" id="sheetZoomInBtn" style="font-size:16px; padding:6px 12px;">+</button>
           <span id="sheetZoomVal" style="font-size:13px; font-weight:600; min-width:44px; text-align:right;">100%</span>
         </div>
