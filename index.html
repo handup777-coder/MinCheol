@@ -1240,6 +1240,210 @@
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
   }
 
+  // ===== IndexedDB 자동 임시저장 (작업 중 사진·보드 내용·사진 대지 상태) =====
+  // 용량 초과·시크릿 모드 등 IndexedDB를 쓸 수 없는 환경에서도 앱이 멈추지 않도록 모든 접근을 try/catch로 감싼다
+  const mbDraftDB = (() => {
+    const DB_NAME = 'mincheol_board_draft_v1';
+    const STORE = 'draft';
+    const KEY = 'state';
+    let dbPromise = null;
+    const open = () => {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        try {
+          if (!window.indexedDB) { reject(new Error('indexedDB unavailable')); return; }
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error || new Error('open failed'));
+          req.onblocked = () => reject(new Error('blocked'));
+        } catch (e) { reject(e); }
+      }).catch((e) => { dbPromise = null; throw e; });
+      return dbPromise;
+    };
+    const get = async () => {
+      try {
+        const db = await open();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, 'readonly');
+          const req = tx.objectStore(STORE).get(KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) { return null; }
+    };
+    const set = async (value) => {
+      try {
+        const db = await open();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).put(value, KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error('put failed'));
+          tx.onabort = () => reject(tx.error || new Error('put aborted'));
+        });
+        return true;
+      } catch (e) { return false; }
+    };
+    const remove = async () => {
+      try {
+        const db = await open();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).delete(KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error('delete failed'));
+          tx.onabort = () => reject(tx.error || new Error('delete aborted'));
+        });
+        return true;
+      } catch (e) { return false; }
+    };
+    return { get, set, remove };
+  })();
+
+  function buildDraftSnapshot() {
+    const sheetPhotoData = sheetPhotos
+      .map(p => ({ name: p.name || '', dataUrl: p.dataUrl || (p.url && p.url.startsWith('data:') ? p.url : '') }))
+      .filter(p => p.dataUrl);
+    return {
+      v: 1,
+      savedAt: Date.now(),
+      photos: photos.map(p => ({
+        id: p.id,
+        name: p.name,
+        dataUrl: (p.img && p.img.src) ? p.img.src : '',
+        rows: p.rows ? p.rows.map(r => ({ label: r.label, value: r.value })) : null,
+        annotations: (p.annotations || []).map(a => ({ ...a }))
+      })).filter(p => p.dataUrl),
+      activeIdx,
+      editMode,
+      sharedRows: sharedRows.map(r => ({ label: r.label, value: r.value })),
+      sheetOrder: Array.isArray(sheetOrder) ? sheetOrder.slice() : [],
+      sheetOffsets: JSON.parse(JSON.stringify(sheetOffsets || {})),
+      sheetCaptions: JSON.parse(JSON.stringify(sheetCaptions || {})),
+      sheetPhotos: sheetPhotoData
+    };
+  }
+
+  let draftTimer = null;
+  let draftSuspended = false; // 복구가 끝나기 전에는 되덮어쓰지 않는다
+  let draftChain = Promise.resolve();
+
+  function queueDraftOp(fn) {
+    draftChain = draftChain.then(fn).catch(() => {});
+    return draftChain;
+  }
+
+  function scheduleDraftSave() {
+    if (draftSuspended) return;
+    try { clearTimeout(draftTimer); } catch (e) {}
+    draftTimer = setTimeout(() => {
+      draftTimer = null;
+      queueDraftOp(async () => {
+        if (draftSuspended) return;
+        let snap;
+        try { snap = buildDraftSnapshot(); } catch (e) { return; }
+        await mbDraftDB.set(snap);
+      });
+    }, 250);
+  }
+
+  function saveDraftNow() {
+    if (draftTimer) { try { clearTimeout(draftTimer); } catch (e) {} draftTimer = null; }
+    return queueDraftOp(async () => {
+      let snap;
+      try { snap = buildDraftSnapshot(); } catch (e) { return; }
+      await mbDraftDB.set(snap);
+    });
+  }
+
+  function clearDraftNow() {
+    if (draftTimer) { try { clearTimeout(draftTimer); } catch (e) {} draftTimer = null; }
+    return queueDraftOp(async () => { await mbDraftDB.remove(); });
+  }
+
+  function loadImageFromSrc(src) {
+    return new Promise((resolve) => {
+      if (!src) { resolve(null); return; }
+      try {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  async function restoreDraft() {
+    let draft = null;
+    try { draft = await mbDraftDB.get(); } catch (e) { draft = null; }
+    if (!draft || typeof draft !== 'object') return;
+    draftSuspended = true;
+    try {
+      const savedPhotos = Array.isArray(draft.photos) ? draft.photos : [];
+      const restoredPhotos = [];
+      for (const item of savedPhotos) {
+        if (!item || !item.dataUrl) continue;
+        const img = await loadImageFromSrc(item.dataUrl);
+        if (!img) continue;
+        restoredPhotos.push({
+          id: (typeof item.id === 'number' && Number.isFinite(item.id)) ? item.id : Date.now() + Math.random(),
+          name: item.name || 'photo.jpg',
+          img,
+          rows: Array.isArray(item.rows) ? item.rows.map(r => ({ label: r && r.label !== undefined ? String(r.label) : '', value: r && r.value !== undefined ? String(r.value) : '' })) : null,
+          annotations: Array.isArray(item.annotations) ? item.annotations : []
+        });
+      }
+      if (restoredPhotos.length) {
+        photos = restoredPhotos;
+        const ai = Number(draft.activeIdx);
+        activeIdx = (Number.isFinite(ai) && ai >= 0 && ai < photos.length) ? Math.floor(ai) : 0;
+      }
+      if (draft.editMode === 'shared' || draft.editMode === 'per-photo') {
+        editMode = draft.editMode;
+        try { localStorage.setItem('mb_edit_mode', editMode); } catch (e) {}
+      }
+      if (Array.isArray(draft.sharedRows) && draft.sharedRows.length) {
+        sharedRows = draft.sharedRows.map(r => ({
+          label: r && r.label !== undefined ? String(r.label) : '',
+          value: r && r.value !== undefined ? String(r.value) : ''
+        }));
+        saveSharedRows();
+      }
+      if (Array.isArray(draft.sheetOrder)) sheetOrder = draft.sheetOrder.slice();
+      if (draft.sheetOffsets && typeof draft.sheetOffsets === 'object') sheetOffsets = JSON.parse(JSON.stringify(draft.sheetOffsets));
+      if (draft.sheetCaptions && typeof draft.sheetCaptions === 'object') sheetCaptions = JSON.parse(JSON.stringify(draft.sheetCaptions));
+      const savedSheetPhotos = Array.isArray(draft.sheetPhotos) ? draft.sheetPhotos : [];
+      const restoredSheet = [];
+      for (const item of savedSheetPhotos) {
+        if (!item || !item.dataUrl) continue;
+        const img = await loadImageFromSrc(item.dataUrl);
+        if (!img) continue;
+        restoredSheet.push({ img, url: item.dataUrl, name: item.name || '', dataUrl: item.dataUrl });
+      }
+      if (restoredSheet.length) {
+        sheetPhotos.forEach(p => {
+          if (p.url && p.url.startsWith('blob:')) { try { URL.revokeObjectURL(p.url); } catch (e) {} }
+        });
+        sheetPhotos = restoredSheet;
+      }
+      syncOptUI();
+      renderThumbs();
+      renderRowsEditor();
+      renderPreview();
+      if (sheetPhotos.length) refreshSheetUI();
+      if (sheetTab.style.display !== 'none') refreshSheetPreview();
+      if (photos.length) showToast(`이전 작업 사진 ${photos.length}장을 불러왔어요`);
+    } catch (e) {
+      // 복구에 실패해도 빈 화면으로 안전하게 이어 간다
+    } finally {
+      draftSuspended = false;
+    }
+  }
+
   function getActiveRows() {
     if (editMode === 'per-photo' && activeIdx >= 0 && photos[activeIdx]) {
       if (!photos[activeIdx].rows) {
@@ -1265,6 +1469,7 @@
       lblInp.addEventListener('input', () => {
         row.label = lblInp.value;
         if (editMode === 'shared') saveSharedRows();
+        scheduleDraftSave();
         renderPreview();
       });
 
@@ -1280,6 +1485,7 @@
           saveSharedRows();
           if (row.label === '담당') localStorage.setItem('mb_default_dept', row.value);
         }
+        scheduleDraftSave();
         renderPreview();
       });
 
@@ -1295,6 +1501,7 @@
         }
         rows.splice(idx, 1);
         if (editMode === 'shared') saveSharedRows();
+        scheduleDraftSave();
         renderRowsEditor();
         renderPreview();
       });
@@ -1579,12 +1786,14 @@
           }
           if (sheetTab.style.display !== 'none') refreshSheetPreview();
         }
+        scheduleDraftSave();
         renderThumbs();
         renderRowsEditor();
         renderPreview();
       });
       item.addEventListener('click', () => {
         activeIdx = idx;
+        scheduleDraftSave();
         renderThumbs();
         renderRowsEditor();
         renderPreview();
@@ -1608,6 +1817,7 @@
       results.forEach(item => { if (item) photos.push(item); });
       if (activeIdx === -1) activeIdx = 0;
       if (selectLast) activeIdx = photos.length - 1;
+      scheduleDraftSave();
       renderThumbs();
       renderRowsEditor();
       renderPreview();
@@ -1669,6 +1879,7 @@
         annotations: []
       });
       activeIdx = photos.length - 1;
+      scheduleDraftSave();
       renderThumbs();
       renderRowsEditor();
       renderPreview();
@@ -1732,8 +1943,10 @@
     }
     closeCamModal();
     if (dataUrl) {
+      // 촬영한 원본(보드판·표시 없는 카메라 화면 그대로)을 그 자리에서 바로 다운로드 폴더·갤러리로 저장한다
+      try { triggerDownloadUrl(dataUrl, originalPhotoFileName()); } catch (e) {}
       addCameraPhoto(dataUrl);
-      showToast('사진을 1장 촬영했어요');
+      showToast('사진을 1장 촬영했어요 (원본 자동 저장)');
     } else {
       showToast('사진을 찍지 못했어요. 다시 시도해 주세요');
     }
@@ -1778,6 +1991,9 @@
       sheetPage = 0;
       if (sheetTab.style.display !== 'none') refreshSheetPreview();
     }
+    // 전체 비우기: photos 관련 임시저장도 함께 비운다 (사진 대지에 갤러리 사진이 남아 있으면 그 상태만 저장)
+    if (sheetPhotos.length) saveDraftNow();
+    else clearDraftNow();
     renderThumbs();
     renderRowsEditor();
     renderPreview();
@@ -1786,6 +2002,7 @@
   addRowBtn.addEventListener('click', () => {
     getActiveRows().push({ label: '비고', value: '' });
     if (editMode === 'shared') saveSharedRows();
+    scheduleDraftSave();
     renderRowsEditor();
     renderPreview();
   });
@@ -1798,6 +2015,7 @@
       sharedRows = fresh;
       saveSharedRows();
     }
+    scheduleDraftSave();
     renderRowsEditor();
     renderPreview();
     showToast('기본 항목으로 초기화했어요');
@@ -1808,6 +2026,7 @@
     localStorage.setItem('mb_edit_mode', editMode);
     modeShared.classList.add('active');
     modePerPhoto.classList.remove('active');
+    scheduleDraftSave();
     renderRowsEditor();
     renderPreview();
   });
@@ -1816,6 +2035,7 @@
     localStorage.setItem('mb_edit_mode', editMode);
     modePerPhoto.classList.add('active');
     modeShared.classList.remove('active');
+    scheduleDraftSave();
     renderRowsEditor();
     renderPreview();
   });
@@ -1851,6 +2071,7 @@
   prevPhotoBtn.addEventListener('click', () => {
     if (activeIdx > 0) {
       activeIdx--;
+      scheduleDraftSave();
       renderThumbs();
       renderRowsEditor();
       renderPreview();
@@ -1859,6 +2080,7 @@
   nextPhotoBtn.addEventListener('click', () => {
     if (activeIdx < photos.length - 1) {
       activeIdx++;
+      scheduleDraftSave();
       renderThumbs();
       renderRowsEditor();
       renderPreview();
@@ -1894,6 +2116,12 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
+  }
+
+  // 촬영 원본 파일명: 민철보드_원본_YYYYMMDD_HHMMSS.jpg
+  function originalPhotoFileName(d = new Date()) {
+    const p2 = n => String(n).padStart(2, '0');
+    return `민철보드_원본_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.jpg`;
   }
 
   // Drawing tools on previewCanvas
@@ -1933,6 +2161,7 @@
     if (activeIdx < 0 || selectedAnnIdx < 0) return;
     photos[activeIdx].annotations.splice(selectedAnnIdx, 1);
     selectedAnnIdx = -1;
+    scheduleDraftSave();
     renderPreview();
   });
 
@@ -1942,6 +2171,7 @@
     if (anns.length) {
       anns.pop();
       selectedAnnIdx = -1;
+      scheduleDraftSave();
       renderPreview();
     }
   });
@@ -1950,6 +2180,7 @@
     if (activeIdx < 0) return;
     photos[activeIdx].annotations = [];
     selectedAnnIdx = -1;
+    scheduleDraftSave();
     renderPreview();
   });
 
@@ -2032,6 +2263,7 @@
       draggingAnn = { idx: selectedAnnIdx, dx: 0, dy: 0, lastPt: pt };
       previewCanvas.setPointerCapture(e.pointerId);
       previewCanvas.style.touchAction = 'none';
+      scheduleDraftSave();
       renderPreview();
       return;
     }
@@ -2078,6 +2310,7 @@
     if (draggingAnn) {
       draggingAnn = null;
       previewCanvas.style.touchAction = drawTool === 'circle' ? 'none' : 'pan-y';
+      scheduleDraftSave();
       return;
     }
     if (swipeStart && e && photos.length > 1) {
@@ -2087,11 +2320,13 @@
       if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
         if (dx < 0 && activeIdx < photos.length - 1) {
           activeIdx++;
+          scheduleDraftSave();
           renderThumbs();
           renderRowsEditor();
           renderPreview();
         } else if (dx > 0 && activeIdx > 0) {
           activeIdx--;
+          scheduleDraftSave();
           renderThumbs();
           renderRowsEditor();
           renderPreview();
@@ -2104,6 +2339,7 @@
     photos[activeIdx].annotations.push(activeStroke);
     selectedAnnIdx = photos[activeIdx].annotations.length - 1;
     activeStroke = null;
+    scheduleDraftSave();
     renderPreview();
   }
   previewCanvas.addEventListener('pointerup', finishStroke);
@@ -2269,6 +2505,7 @@
     const v = String(val === undefined || val === null ? '' : val).slice(0, 40);
     if (v.trim()) sheetCaptions[i] = v;
     else delete sheetCaptions[i];
+    scheduleDraftSave();
   }
   function sheetCaptionTagOf(text) {
     const m = /^\s*\[(작업 전|작업 중|작업 후)\]\s*/.exec(String(text || ''));
@@ -2311,6 +2548,7 @@
     swapIndexedMap(sheetCaptions, idx, ni);
     sheetSelIdx = ni;
     sheetPage = Math.floor(ni / getSheetPagePer());
+    scheduleDraftSave();
     if (sheetPhotos.length) refreshSheetUI();
     refreshSheetPreview();
   }
@@ -2586,7 +2824,7 @@
         // 삭제 전에 사진별 상태(잘림 위치·설명)를 사진 키와 함께 기록해 두고, 삭제 뒤 남은 사진에 다시 붙인다
         const before = captureSheetState();
         const wasSelectedKey = (sheetSelIdx >= 0 && sheetPhotos[sheetSelIdx]) ? sheetPhotos[sheetSelIdx].url : null;
-        URL.revokeObjectURL(sheetPhotos[i].url);
+        if (sheetPhotos[i].url && sheetPhotos[i].url.startsWith('blob:')) URL.revokeObjectURL(sheetPhotos[i].url);
         sheetPhotos.splice(i, 1);
         restoreSheetState(before);
         if (wasSelectedKey) {
@@ -2595,6 +2833,7 @@
           sheetSelIdx = -1;
         }
         if (sheetSelIdx < 0) sheetSelIdx = -1;
+        scheduleDraftSave();
         refreshSheetUI();
         renderPreview();
         refreshSheetPreview();
@@ -2619,8 +2858,19 @@
         img.onerror = () => res(false);
         img.src = url;
       });
-      if (ok) sheetPhotos.push({ img, url });
-      else URL.revokeObjectURL(url);
+      if (ok) {
+        // 임시저장(IndexedDB)에 다시 쓰기 위해 원본 파일을 dataUrl로도 들고 있는다
+        let dataUrl = '';
+        try {
+          dataUrl = await new Promise(res => {
+            const fr = new FileReader();
+            fr.onload = (ev) => res(ev && ev.target ? ev.target.result : '');
+            fr.onerror = () => res('');
+            fr.readAsDataURL(f);
+          });
+        } catch (e) { dataUrl = ''; }
+        sheetPhotos.push({ img, url, name: f.name || '', dataUrl });
+      } else URL.revokeObjectURL(url);
     }
     // 보드판 사진 → 갤러리 사진으로 소스가 바뀌는 첫 순간에는 이전 사진 기준의 위치·설명을 비운다
     if (wasEmpty && sheetPhotos.length) {
@@ -2629,18 +2879,20 @@
       sheetSelIdx = -1;
       sheetPage = 0;
     }
+    scheduleDraftSave();
     refreshSheetUI();
     renderPreview();
     refreshSheetPreview();
     if (files.length) showToast(`갤러리 사진 ${sheetPhotos.length}장 준비됐어요`);
   });
   clearSheetPhotosBtn.addEventListener('click', () => {
-    sheetPhotos.forEach(p => URL.revokeObjectURL(p.url));
+    sheetPhotos.forEach(p => { if (p.url && p.url.startsWith('blob:')) { try { URL.revokeObjectURL(p.url); } catch (e) {} } });
     sheetPhotos = [];
     sheetOffsets = {};
     sheetCaptions = {};
     sheetSelIdx = -1;
     sheetPage = 0;
+    scheduleDraftSave();
     refreshSheetUI();
     renderPreview();
     refreshSheetPreview();
@@ -2700,6 +2952,7 @@
     const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[sheetSelIdx] || {}) };
     o.z = Math.max(0.2, Math.min(4, z));
     sheetOffsets[sheetSelIdx] = o;
+    scheduleDraftSave();
     refreshSheetPreview();
   }
   sheetZoomRange.addEventListener('input', () => setSheetZoom(Number(sheetZoomRange.value) / 100));
@@ -2875,7 +3128,7 @@
   });
   const endSheetDrag = (e) => {
     sheetPointers.delete(e.pointerId);
-    if (sheetPointers.size === 0) { sheetDrag = null; sheetPreviewCanvas.style.cursor = 'grab'; }
+    if (sheetPointers.size === 0) { sheetDrag = null; sheetPreviewCanvas.style.cursor = 'grab'; scheduleDraftSave(); }
   };
   sheetPreviewCanvas.addEventListener('pointerup', endSheetDrag);
   sheetPreviewCanvas.addEventListener('pointercancel', endSheetDrag);
@@ -2883,6 +3136,7 @@
     const hit = sheetCellAt(e);
     if (!hit) return;
     delete sheetOffsets[hit.idx];
+    scheduleDraftSave();
     refreshSheetPreview();
   });
   sheetPreviewCanvas.addEventListener('wheel', (e) => {
@@ -2892,6 +3146,7 @@
     const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[hit.idx] || {}) };
     o.z = Math.max(0.2, Math.min(4, (o.z || 1) * (e.deltaY < 0 ? 1.1 : 0.9)));
     sheetOffsets[hit.idx] = o;
+    scheduleDraftSave();
     refreshSheetPreview();
   }, { passive: false });
 
@@ -3124,6 +3379,8 @@
   syncOptUI();
   renderRowsEditor();
   renderPreview();
+  // 페이지를 다시 열면 IndexedDB에 임시저장해 둔 작업(사진·보드 내용·사진 대지 상태)을 자동 복구한다
+  restoreDraft();
 })();
 
 // PWA 서비스 워커 등록 (오프라인 지하주차장에서도 앱처럼 열림)
