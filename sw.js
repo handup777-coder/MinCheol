@@ -3,7 +3,7 @@
 // v5: 앱 이름을 '민철보드'로 변경, 캐시 이름 갱신
 // v3: HTML(index.html/루트)은 네트워크 우선으로 최신 버전을 먼저 받고, 오프라인일 때만 캐시 사용
 //     manifest/icon 같은 정적 자산은 기존처럼 캐시 우선
-const CACHE_NAME = 'mincheol-board-v8';
+const CACHE_NAME = 'mincheol-board-v9';
 const ASSETS = [
   './',
   './index.html',
