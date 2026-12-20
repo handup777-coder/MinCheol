@@ -715,15 +715,27 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
         dlTests.push({ kind: 'img-4-A4-portrait', dl: infos, ok });
         check('J4 JPG save (4분할 A4 세로, 2 files, 1654x2339 JPEG)', ok, infos);
       }
-      // J5 공유하기 (공유 미지원 환경 → 파일 저장 fallback + 토스트) - 엑셀 형식으로
+      // J5 공유하기: (a) 공유 지원 환경(navigator.share) → xlsx 파일이 share로 전달, (b) 미지원 환경 → 다운로드 fallback + 토스트
       el('shareFormatSel').value = 'xlsx'; el('shareFormatSel').dispatchEvent(new w2.Event('change', { bubbles: true }));
+      let shareCaptured = null;
+      try { w2.navigator.share = async (o) => { shareCaptured = { files: (o.files || []).map((f) => ({ name: f.name, type: f.type, size: f.size })), title: o.title }; }; } catch (e) {}
+      try { Object.defineProperty(w2.navigator, 'canShare', { configurable: true, value: () => true }); } catch (e) {}
+      el('shareSheetBtn').click(); await sleep(500);
+      dl = takeDownloads();
+      {
+        const f0 = shareCaptured && shareCaptured.files && shareCaptured.files[0];
+        const ok = !!f0 && /\.xlsx$/.test(f0.name) && f0.type.indexOf('spreadsheetml') >= 0 && f0.size > 1000 && dl.length === 0;
+        dlTests.push({ kind: 'share-xlsx-native', captured: shareCaptured, ok });
+        check('J5a share: navigator.share receives xlsx file (name/type/size)', ok, { captured: shareCaptured, dl: dl.length });
+      }
+      try { Object.defineProperty(w2.navigator, 'canShare', { configurable: true, value: () => false }); } catch (e) {}
       el('shareSheetBtn').click(); await sleep(300);
       dl = takeDownloads();
       {
         const e = dl[0];
         const ok = !!e && /\.xlsx$/.test(e.name) && el('toast').textContent.includes('파일로 저장했어요');
         dlTests.push({ kind: 'share-xlsx-fallback', name: e && e.name, toast: el('toast').textContent, ok });
-        check('J5 share fallback (xlsx -> download + toast)', ok, { name: e && e.name, toast: el('toast').textContent });
+        check('J5b share fallback (no share support -> download + toast)', ok, { name: e && e.name, toast: el('toast').textContent });
       }
       // J6 엑셀 저장: 분할별 1/2/4/6/9 (+ 9분할 Letter 가로) — 제목 2줄 포함(병합 셀 확인용)
       {
@@ -748,6 +760,9 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
         dl = takeDownloads();
         const e = dl[0];
         const r = { tag: xc.per + '/' + xc.paper + '/' + xc.orient, name: e && e.name };
+        const colsExp = ({ '1': 1, '2': 1, '4': 2, '6': 2, '9': 3 })[xc.per];
+        const pagesExp = Math.ceil(6 / Number(xc.per));
+        r.mergeExpected = colsExp > 1 ? pagesExp * 2 : 0;
         if (!e) { r.err = 'no download'; xlsxResults.push(r); continue; }
         const u8 = await dlBytes(w2, e);
         r.size = u8 ? u8.length : 0;
@@ -798,7 +813,7 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
             r.parseErr = String(err);
           }
         }
-        const okCase = r.magic && r.zipOk && r.allEntries && r.crcAll && r.sheetErr === 0 && r.drawErr === 0 && r.relsErr === 0 && r.anchors === 6 && r.blipsUnique === 6 && r.badMerges.length === 0 && r.mediaOk && r.pageSetupOk && r.ctOk;
+        const okCase = r.magic && r.zipOk && r.allEntries && r.crcAll && r.sheetErr === 0 && r.drawErr === 0 && r.relsErr === 0 && r.anchors === 6 && r.blipsUnique === 6 && r.badMerges.length === 0 && r.merges.length === r.mergeExpected && r.mediaOk && r.pageSetupOk && r.ctOk;
         r.ok = okCase;
         xlsxResults.push(r);
       }

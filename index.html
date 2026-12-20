@@ -3712,7 +3712,8 @@
       for (const tl of xlsxTitleLines) {
         titleRows.push(rowIdx);
         rowsXml += `<row r="${rowIdx + 1}" ht="34" customHeight="1"><c r="A${rowIdx + 1}" t="inlineStr" s="1"><is><t xml:space="preserve">${escXml(tl)}</t></is></c></row>`;
-        mergeCells += `<mergeCell ref="A${rowIdx + 1}:${colLetters[g.cols - 1]}${rowIdx + 1}"/>`;
+        // 1열 분할(1장·2분할)은 합칠 두 번째 열이 없으므로 mergeCell을 넣지 않는다(단일 셀 병합 A1:A1은 엑셀에서 깨진 파일로 잡힘)
+        if (g.cols > 1) mergeCells += `<mergeCell ref="A${rowIdx + 1}:${colLetters[g.cols - 1]}${rowIdx + 1}"/>`;
         rowIdx++;
       }
       const chunk = Math.min(g.per, source.length - start);
