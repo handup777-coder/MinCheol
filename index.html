@@ -1920,26 +1920,32 @@
     const margin = 56, gap = 24;
     const title = sheetTitleInput.value.trim();
     const maxTitleW = W - margin * 2;
-    // 제목 길이에 맞춘 가변 글자 크기: 상한(maxFont)에서 시작해 폭을 넘으면 비율대로 줄이고, 아주 긴 제목만 minFont에서 폭에 맞춰 압축한다
-    let titleFont = 0;
+    // 제목은 길이에 상관없이 같은 글자 크기·같은 높이로 고정 (폴더로 묶었을 때 일관성)
+    const titleFont = Math.round(W * 0.034);
+    let titleLines = [];
     if (title) {
-      const maxFont = Math.round(Math.min(W * 0.085, H * 0.062));
-      const minFont = 52;
-      const titleFontCss = (px) => `700 ${px}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
       const mctx = document.createElement('canvas').getContext('2d');
-      titleFont = maxFont;
-      mctx.font = titleFontCss(titleFont);
-      const measured = mctx.measureText(title).width;
-      if (measured > maxTitleW) {
-        titleFont = Math.max(minFont, Math.floor(titleFont * maxTitleW / measured));
-        mctx.font = titleFontCss(titleFont);
-        const measured2 = mctx.measureText(title).width;
-        if (measured2 > maxTitleW && titleFont > minFont) {
-          titleFont = Math.max(minFont, Math.floor(titleFont * maxTitleW / measured2));
+      mctx.font = `700 ${titleFont}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
+      let line = '';
+      for (const ch of title) {
+        if (mctx.measureText(line + ch).width > maxTitleW && line) {
+          titleLines.push(line.trim());
+          line = ch;
+          if (titleLines.length === 2) break;
+        } else line += ch;
+      }
+      if (titleLines.length < 2 && line.trim()) titleLines.push(line.trim());
+      if (titleLines.length === 2) {
+        // 두 줄을 넘으면 두 번째 줄 끝을 …로
+        let second = titleLines[1];
+        const consumed = titleLines.join('').replace(/\s/g, '').length;
+        if (consumed < title.replace(/\s/g, '').length) {
+          while (second && mctx.measureText(second + '…').width > maxTitleW) second = second.slice(0, -1);
+          titleLines[1] = second + '…';
         }
       }
     }
-    const titleH = title ? Math.round(titleFont * 1.45) : 10;
+    const titleH = title ? Math.round(titleFont * 2.9) : 10;
     const cellW = (W - margin * 2 - gap * (cols - 1)) / cols;
     const cellH = (H - margin - titleH - gap * (rows - 1) - margin) / rows;
     const useRaw = sheetPhotos.length > 0;
@@ -1956,7 +1962,9 @@
         ctx.font = `700 ${titleFont}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(title, W / 2, margin + Math.round(titleFont * 0.55), maxTitleW);
+        const lineH = titleFont * 1.25;
+        const startY = margin + titleH / 2 - lineH * (titleLines.length - 1) / 2;
+        titleLines.forEach((ln, li) => ctx.fillText(ln, W / 2, startY + li * lineH));
       }
       const chunk = source.slice(start, start + per);
       chunk.forEach((p, i) => {
