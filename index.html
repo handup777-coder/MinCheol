@@ -780,6 +780,13 @@
           <button type="button" class="btn-sm" id="sheetNextPageBtn">다음 장 ▶</button>
         </div>
         <canvas id="sheetPreviewCanvas" style="display:none; width:100%; margin-top:8px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
+        <div id="sheetZoomBar" style="display:none; gap:8px; align-items:center; margin-top:10px;">
+          <span id="sheetSelLabel" style="font-size:13px; font-weight:700; white-space:nowrap;">사진 선택</span>
+          <button type="button" class="btn-sm" id="sheetZoomOutBtn" style="font-size:16px; padding:6px 12px;">−</button>
+          <input type="range" id="sheetZoomRange" min="30" max="400" value="100" style="flex:1;">
+          <button type="button" class="btn-sm" id="sheetZoomInBtn" style="font-size:16px; padding:6px 12px;">+</button>
+          <span id="sheetZoomVal" style="font-size:13px; font-weight:600; min-width:44px; text-align:right;">100%</span>
+        </div>
         <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">갤러리에서 고른 사진은 보드판 없이 그대로 들어가요. 안 고르면 위에 올린 보드 사진으로 만들어요. 사진이 분할 수보다 많으면 다음 장으로 이어져요. 미리보기에서 사진을 끌면 위치, 두 손가락으로 벌리면 확대·축소, 두 번 톡 누르면 원래대로 돌아가요.</div>
       </div>
     </section>
@@ -918,6 +925,13 @@
   const sheetNextPageBtn = document.getElementById('sheetNextPageBtn');
   const sheetPageLabel = document.getElementById('sheetPageLabel');
   let sheetPage = 0;
+  let sheetSelIdx = -1;
+  const sheetZoomBar = document.getElementById('sheetZoomBar');
+  const sheetZoomRange = document.getElementById('sheetZoomRange');
+  const sheetZoomVal = document.getElementById('sheetZoomVal');
+  const sheetSelLabel = document.getElementById('sheetSelLabel');
+  const sheetZoomOutBtn = document.getElementById('sheetZoomOutBtn');
+  const sheetZoomInBtn = document.getElementById('sheetZoomInBtn');
   const tabBoardBtn = document.getElementById('tabBoardBtn');
   const tabSheetBtn = document.getElementById('tabSheetBtn');
   const boardTab = document.getElementById('boardTab');
@@ -2095,17 +2109,42 @@
     sheetPage = Math.max(0, Math.min(sheetPage, pages.length - 1));
     sheetPreviewCanvas.width = pages[sheetPage].width;
     sheetPreviewCanvas.height = pages[sheetPage].height;
-    sheetPreviewCanvas.getContext('2d').drawImage(pages[sheetPage], 0, 0);
+    const pctx = sheetPreviewCanvas.getContext('2d');
+    pctx.drawImage(pages[sheetPage], 0, 0);
+    if (sheetSelIdx >= sheetPage * lastSheetGeom.per && sheetSelIdx < (sheetPage + 1) * lastSheetGeom.per) {
+      const g = lastSheetGeom;
+      const local = sheetSelIdx - sheetPage * g.per;
+      const col = local % g.cols, row = Math.floor(local / g.cols);
+      pctx.strokeStyle = '#2563eb';
+      pctx.lineWidth = 10;
+      pctx.strokeRect(g.margin + col * (g.cellW + g.gap), g.margin + g.titleH + row * (g.cellH + g.gap), g.cellW, g.cellH);
+    }
+    sheetZoomBar.style.display = sheetSelIdx >= 0 ? 'flex' : 'none';
+    if (sheetSelIdx >= 0) {
+      const z = (sheetOffsets[sheetSelIdx] || {}).z || 1;
+      sheetZoomRange.value = Math.round(z * 100);
+      sheetZoomVal.textContent = Math.round(z * 100) + '%';
+      sheetSelLabel.textContent = `${sheetSelIdx + 1}번 사진`;
+    }
     sheetPreviewCanvas.style.display = 'block';
     sheetPageNav.style.display = pages.length > 1 ? 'flex' : 'none';
     sheetPageLabel.textContent = `${sheetPage + 1} / ${pages.length}`;
   }
   sheetPrevPageBtn.addEventListener('click', () => { if (sheetPage > 0) { sheetPage--; refreshSheetPreview(); } });
   sheetNextPageBtn.addEventListener('click', () => { sheetPage++; refreshSheetPreview(); });
-  // 사진 맞춤은 항상 '칸에 꽉 채우기'로 시작한다 (예전에 '사진 전체 보이기'로 저장된 값이 남아 있어도 무시)
-  localStorage.removeItem('mb_sheet_fit');
-  sheetFitSel.value = 'cover';
+  function setSheetZoom(z) {
+    if (sheetSelIdx < 0) return;
+    const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[sheetSelIdx] || {}) };
+    o.z = Math.max(0.3, Math.min(4, z));
+    sheetOffsets[sheetSelIdx] = o;
+    refreshSheetPreview();
+  }
+  sheetZoomRange.addEventListener('input', () => setSheetZoom(Number(sheetZoomRange.value) / 100));
+  sheetZoomOutBtn.addEventListener('click', () => setSheetZoom(((sheetOffsets[sheetSelIdx] || {}).z || 1) * 0.85));
+  sheetZoomInBtn.addEventListener('click', () => setSheetZoom(((sheetOffsets[sheetSelIdx] || {}).z || 1) * 1.18));
+  sheetFitSel.value = localStorage.getItem('mb_sheet_fit') || 'cover';
   sheetFitSel.addEventListener('change', () => {
+    localStorage.setItem('mb_sheet_fit', sheetFitSel.value);
     refreshSheetPreview();
   });
   sheetLayoutSel.addEventListener('change', refreshSheetPreview);
@@ -2142,7 +2181,7 @@
     if (col < 0 || col >= g.cols || row < 0 || row >= g.rows) return null;
     const idx = sheetPage * g.per + row * g.cols + col;
     const source = sheetPhotos.length ? sheetPhotos : photos;
-    if (idx >= source.length) return null;
+    if (idx >= Math.min(source.length, g.per)) return null;
     return { idx, rect };
   }
   function sheetImgSize(idx) {
@@ -2154,8 +2193,13 @@
     return [t.width, t.height];
   }
   sheetPreviewCanvas.addEventListener('pointerdown', (e) => {
-    const hit = sheetCellAt(e);
+    let hit = sheetCellAt(e);
+    if (!hit && sheetDrag && sheetPointers.size === 1) {
+      // 두 번째 손가락은 칸 밖이어도 핀치로 인식
+      hit = { idx: sheetDrag.idx, rect: sheetPreviewCanvas.getBoundingClientRect() };
+    }
     if (!hit) return;
+    sheetSelIdx = hit.idx;
     sheetPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     sheetPreviewCanvas.setPointerCapture(e.pointerId);
     const g = lastSheetGeom;
@@ -2183,7 +2227,7 @@
     if (sheetDrag.mode === 'pinch' && sheetPointers.size >= 2) {
       const pts = [...sheetPointers.values()];
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      const z = Math.max(0.2, Math.min(4, (sheetDrag.orig.z || 1) * dist / Math.max(1, sheetDrag.startDist)));
+      const z = Math.max(0.3, Math.min(4, (sheetDrag.orig.z || 1) * dist / Math.max(1, sheetDrag.startDist)));
       sheetOffsets[sheetDrag.idx] = { ...sheetDrag.orig, z };
       refreshSheetPreview();
       return;
@@ -2214,7 +2258,7 @@
     if (!hit) return;
     e.preventDefault();
     const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[hit.idx] || {}) };
-    o.z = Math.max(0.2, Math.min(4, (o.z || 1) * (e.deltaY < 0 ? 1.1 : 0.9)));
+    o.z = Math.max(0.3, Math.min(4, (o.z || 1) * (e.deltaY < 0 ? 1.1 : 0.9)));
     sheetOffsets[hit.idx] = o;
     refreshSheetPreview();
   }, { passive: false });
