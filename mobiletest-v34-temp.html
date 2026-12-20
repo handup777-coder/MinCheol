@@ -74,7 +74,9 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
         try { w.__blobMap.set(url, blob); } catch (e) {}
         return url;
       };
+      const originalClick = w.HTMLAnchorElement.prototype.click;
       w.HTMLAnchorElement.prototype.click = function () {
+        if (qs.get('real') === '1') return originalClick.call(this);
         if (this.download) {
           const url = String(this.href || '');
           w.__dl.push({ name: this.download, url, blob: (w.__blobMap && w.__blobMap.get(url)) || null });
@@ -937,14 +939,46 @@ window.addEventListener('error', function (e) { var o = document.getElementById(
     note('shot', { innerW: w.innerWidth, innerH: w.innerHeight, scrollY: Math.round(w.scrollY), zoomBar: el('sheetZoomBar').style.display, val: el('sheetZoomVal').textContent, sel: el('sheetSelLabel').textContent, wrapW: window.innerWidth, wrapH: window.innerHeight });
   }
 
+  // ============================================================
+  // 실제 다운로드(openpyxl 검증용): 분할 1/2/4 엑셀을 실제로 내려받는다
+  // ============================================================
+  async function runXlsxReal() {
+    await nav('./index.html?v=35&r=1');
+    await sleep(1200);
+    await resetAll();
+    await reload(1000);
+    const w = Win();
+    el('tabSheetBtn').click();
+    await sleep(150);
+    await addFiles('#sheetFileInput', SHEET_SPECS);
+    await waitFor(() => sheetThumbImgs().length === 6, 12000);
+    await sleep(250);
+    const ti = el('sheetTitleInput');
+    ti.value = '현장 점검 사진\n2026-12-21';
+    ti.dispatchEvent(new w.Event('input', { bubbles: true }));
+    el('saveFormatSel').value = 'xlsx';
+    el('saveFormatSel').dispatchEvent(new w.Event('change', { bubbles: true }));
+    const out2 = [];
+    for (const per of ['1', '2', '4']) {
+      setSel('sheetLayoutSel', per);
+      await sleep(120);
+      el('saveSheetBtn').click();
+      await sleep(900);
+      out2.push(per);
+    }
+    R.values.saved = out2;
+    note('saved', out2);
+  }
+
   (async () => {
     try {
       if (scenario === 'shot') await runShot();
+      else if (scenario === 'xlsxreal') await runXlsxReal();
       else await runStressAll();
     } catch (e) {
       R.errors.push('fatal: ' + (e && e.stack ? e.stack : String(e)));
     }
-    if (scenario !== 'shot') R.summary = { total: R.checks.length, passed: R.checks.filter((c) => c.pass).length, failed: R.checks.filter((c) => !c.pass).map((c) => c.name) };
+    if (scenario !== 'shot' && scenario !== 'xlsxreal') R.summary = { total: R.checks.length, passed: R.checks.filter((c) => c.pass).length, failed: R.checks.filter((c) => !c.pass).map((c) => c.name) };
     R.done = true;
     publish();
   })();
