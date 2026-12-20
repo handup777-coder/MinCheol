@@ -668,27 +668,19 @@
     flex: 1 1 0;
     width: auto;
   }
-  .sheet-ctrl-save {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .sheet-ctrl-save button {
-    width: 100%;
-    min-width: 0;
-    padding: 10px 4px;
-    font-size: 13px;
-    white-space: nowrap;
-    gap: 4px;
-  }
+  /* 저장 행·공유 행 공통 2칸(왼쪽 select flex 1 + 오른쪽 버튼 flex 1.2) — 위아래 세로 정렬 */
+  .sheet-ctrl-save,
   .sheet-ctrl-share {
     display: flex;
     gap: 6px;
   }
+  .sheet-ctrl-save select,
   .sheet-ctrl-share select {
     flex: 1 1 0;
     width: auto;
+    min-width: 0;
   }
+  .sheet-ctrl-save button,
   .sheet-ctrl-share button {
     flex: 1.2 1 0;
     min-width: 0;
@@ -914,11 +906,14 @@
               </select>
             </div>
           </div>
-          <!-- 2단: 저장 버튼 3종 (3등분 한 줄) -->
-          <div class="sheet-ctrl-save">
-            <button type="button" class="btn-primary" id="saveSheetPdfBtn" disabled>📄 PDF 저장</button>
-            <button type="button" id="saveSheetImgBtn" disabled>🖼 사진 저장</button>
-            <button type="button" id="saveSheetXlsxBtn" disabled>📊 엑셀 저장</button>
+          <!-- 2단: 저장 형식 + 저장하기 (한 줄 짝꿍) -->
+          <div class="sheet-ctrl-save" id="sheetSaveRow">
+            <select id="saveFormatSel" aria-label="저장 형식">
+              <option value="pdf" selected>PDF로 저장</option>
+              <option value="img">사진으로 저장</option>
+              <option value="xlsx">엑셀로 저장</option>
+            </select>
+            <button type="button" class="btn-primary" id="saveSheetBtn" disabled>💾 저장하기</button>
           </div>
           <!-- 3단: 공유 형식 + 공유하기 (한 줄 짝꿍) -->
           <div class="sheet-ctrl-share" id="sheetShareRow">
@@ -1062,8 +1057,8 @@
   const saveAllBtn = document.getElementById('saveAllBtn');
   const sheetTitleInput = document.getElementById('sheetTitleInput');
   const sheetLayoutSel = document.getElementById('sheetLayoutSel');
-  const saveSheetPdfBtn = document.getElementById('saveSheetPdfBtn');
-  const saveSheetImgBtn = document.getElementById('saveSheetImgBtn');
+  const saveSheetBtn = document.getElementById('saveSheetBtn');
+  const saveFormatSel = document.getElementById('saveFormatSel');
   const pickSheetPhotosBtn = document.getElementById('pickSheetPhotosBtn');
   const sheetFileInput = document.getElementById('sheetFileInput');
   const sheetPhotoCount = document.getElementById('sheetPhotoCount');
@@ -1072,7 +1067,6 @@
   const sheetFitSel = document.getElementById('sheetFitSel');
   const sheetPaperSel = document.getElementById('sheetPaperSel');
   const sheetOrientSel = document.getElementById('sheetOrientSel');
-  const saveSheetXlsxBtn = document.getElementById('saveSheetXlsxBtn');
   const shareSheetBtn = document.getElementById('shareSheetBtn');
   const shareFormatSel = document.getElementById('shareFormatSel');
   const sheetPreviewCanvas = document.getElementById('sheetPreviewCanvas');
@@ -1398,9 +1392,7 @@
     copyImgBtn.disabled = !hasPhotos;
     saveOneBtn.disabled = !hasPhotos;
     saveAllBtn.disabled = !hasPhotos;
-    saveSheetPdfBtn.disabled = !(hasPhotos || sheetPhotos.length);
-    saveSheetImgBtn.disabled = !(hasPhotos || sheetPhotos.length);
-    saveSheetXlsxBtn.disabled = !(hasPhotos || sheetPhotos.length);
+    saveSheetBtn.disabled = !(hasPhotos || sheetPhotos.length);
     shareSheetBtn.disabled = !(hasPhotos || sheetPhotos.length);
 
     const rows = getActiveRows();
@@ -2355,6 +2347,14 @@
   sheetOrientSel.value = localStorage.getItem('mb_sheet_orient') || 'portrait';
   sheetPaperSel.addEventListener('change', () => { localStorage.setItem('mb_sheet_paper', sheetPaperSel.value); refreshSheetPreview(); });
   sheetOrientSel.addEventListener('change', () => { localStorage.setItem('mb_sheet_orient', sheetOrientSel.value); refreshSheetPreview(); });
+  // 저장 형식도 마지막 선택값 기억 (기본 pdf)
+  try {
+    const savedSaveFmt = localStorage.getItem('mb_sheet_save_format');
+    if (savedSaveFmt === 'pdf' || savedSaveFmt === 'img' || savedSaveFmt === 'xlsx') saveFormatSel.value = savedSaveFmt;
+  } catch (e) {}
+  saveFormatSel.addEventListener('change', () => {
+    try { localStorage.setItem('mb_sheet_save_format', saveFormatSel.value); } catch (e) {}
+  });
   sheetTitleInput.addEventListener('input', refreshSheetPreview);
 
   function showTab(which) {
@@ -2495,7 +2495,7 @@
     }
   });
 
-  saveSheetPdfBtn.addEventListener('click', () => {
+  function saveSheetPdf() {
     if (!photos.length && !sheetPhotos.length) return;
     const pages = renderSheetCanvases();
     const blob = canvasesToPdfBlob(pages);
@@ -2503,9 +2503,9 @@
     triggerDownloadUrl(url, `${sheetBaseName()}.pdf`);
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     showToast(`${sheetPaperSel.value} ${pages.length}장 PDF를 저장했어요`);
-  });
+  }
 
-  saveSheetImgBtn.addEventListener('click', async () => {
+  async function saveSheetImg() {
     if (!photos.length && !sheetPhotos.length) return;
     const pages = renderSheetCanvases();
     for (let i = 0; i < pages.length; i++) {
@@ -2514,7 +2514,7 @@
       await new Promise(r => setTimeout(r, 320));
     }
     showToast(`${sheetPaperSel.value} ${pages.length}장 사진을 저장했어요`);
-  });
+  }
 
   // ===== 엑셀(.xlsx) 저장: 사진들을 칸에 넣어 편집 가능한 파일로 =====
   function crc32(bytes) {
@@ -2642,13 +2642,21 @@
     ];
     return zipStore(files);
   }
-  saveSheetXlsxBtn.addEventListener('click', () => {
+  function saveSheetXlsx() {
     const blob = buildSheetXlsxBlob();
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     triggerDownloadUrl(url, `${sheetBaseName()}.xlsx`);
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     showToast('엑셀 파일을 저장했어요');
+  }
+
+  // 저장하기 버튼 하나로 선택한 형식(pdf/img/xlsx)에 따라 저장
+  saveSheetBtn.addEventListener('click', () => {
+    const fmt = saveFormatSel.value;
+    if (fmt === 'xlsx') saveSheetXlsx();
+    else if (fmt === 'img') saveSheetImg();
+    else saveSheetPdf();
   });
 
   syncOptUI();
