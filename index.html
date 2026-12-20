@@ -188,6 +188,21 @@
   }
   button:active { transform: scale(0.98); }
   button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .top-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  .top-tabs button {
+    width: 100%;
+    padding: 12px 8px;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
   .btn-primary {
     background: #1e3a5f;
     color: #fff;
@@ -598,9 +613,9 @@
 </header>
 
 <main>
-  <div style="display:flex; gap:8px; max-width:1100px; margin:0 auto 12px; padding:0 4px;">
-    <button type="button" id="tabBoardBtn" class="btn-primary" style="flex:1; padding:12px 4px; font-size:15px; font-weight:700; white-space:nowrap;">📋 보드판</button>
-    <button type="button" id="tabSheetBtn" style="flex:1; padding:12px 4px; font-size:15px; font-weight:700; white-space:nowrap;">📋 사진 대지</button>
+  <div class="top-tabs" role="tablist" aria-label="화면 선택">
+    <button type="button" id="tabBoardBtn" class="btn-primary" role="tab" aria-selected="true">📋 보드판</button>
+    <button type="button" id="tabSheetBtn" role="tab" aria-selected="false">📋 사진 대지</button>
   </div>
   <div id="boardTab">
   <div class="col">
@@ -738,7 +753,7 @@
           <input type="file" id="sheetFileInput" accept="image/*" multiple hidden>
         </div>
         <div id="sheetThumbStrip" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:8px;"></div>
-        <input type="text" id="sheetTitleInput" placeholder="맨 위 제목 (예: 12월 20일 현장 점검 사진)" style="width:100%; box-sizing:border-box; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px; margin-bottom:8px;">
+        <textarea id="sheetTitleInput" rows="2" placeholder="맨 위 제목 (Enter로 줄바꿈 · 예: 12월 20일 현장 점검 사진)" style="display:block; width:100%; box-sizing:border-box; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px; line-height:1.45; margin-bottom:8px; resize:vertical; min-height:46px;"></textarea>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <label for="sheetLayoutSel" style="font-size:13px; font-weight:600;">몇 분할</label>
           <select id="sheetLayoutSel" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px;">
@@ -1917,35 +1932,42 @@
     let [pwMm, phMm] = PAPERS[sheetPaperSel.value] || PAPERS.A4;
     if (sheetOrientSel.value === 'landscape') [pwMm, phMm] = [phMm, pwMm];
     const W = Math.round(pwMm / 25.4 * 200), H = Math.round(phMm / 25.4 * 200); // 200dpi
-    const margin = 110, gap = 40;
-    const title = sheetTitleInput.value.trim();
+    const margin = 56, gap = 24;
     const maxTitleW = W - margin * 2;
-    // 제목은 길이에 상관없이 같은 글자 크기·같은 높이로 고정 (폴더로 묶었을 때 일관성)
-    const titleFont = Math.round(W * 0.034);
-    let titleLines = [];
-    if (title) {
+    // 제목: Enter(줄바꿈)로 나눈 줄마다 앞뒤 공백만 정리하고 빈 줄은 뺀다 (최대 6줄)
+    let titleLines = sheetTitleInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (titleLines.length > 6) {
+      titleLines = titleLines.slice(0, 6);
+      titleLines[5] += ' …';
+    }
+    const titleFontCss = (px) => `700 ${px}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
+    let titleFont = 0, lineH = 0, titleH = 10;
+    if (titleLines.length) {
+      // 줄 수와 가장 긴 줄 폭에 맞춘 가변 글자 크기
+      // 1줄은 아주 크게(세로 A4 기준 약 140px), 줄이 늘수록 사진 칸을 덜 누르도록 상한을 낮춘다
+      const cap1 = Math.floor(Math.min(W * 0.085, H * 0.062));
+      const capRatio = [1, 0.78, 0.68, 0.6, 0.55, 0.5];
+      const maxFont = Math.round(cap1 * (capRatio[titleLines.length - 1] || 0.5));
+      const minFont = 50;
       const mctx = document.createElement('canvas').getContext('2d');
-      mctx.font = `700 ${titleFont}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
-      let line = '';
-      for (const ch of title) {
-        if (mctx.measureText(line + ch).width > maxTitleW && line) {
-          titleLines.push(line.trim());
-          line = ch;
-          if (titleLines.length === 2) break;
-        } else line += ch;
-      }
-      if (titleLines.length < 2 && line.trim()) titleLines.push(line.trim());
-      if (titleLines.length === 2) {
-        // 두 줄을 넘으면 두 번째 줄 끝을 …로
-        let second = titleLines[1];
-        const consumed = titleLines.join('').replace(/\s/g, '').length;
-        if (consumed < title.replace(/\s/g, '').length) {
-          while (second && mctx.measureText(second + '…').width > maxTitleW) second = second.slice(0, -1);
-          titleLines[1] = second + '…';
+      const widestAt = (px) => {
+        mctx.font = titleFontCss(px);
+        return Math.max(...titleLines.map((ln) => mctx.measureText(ln).width));
+      };
+      titleFont = maxFont;
+      let widest = widestAt(titleFont);
+      if (widest > maxTitleW) {
+        // 가장 긴 줄이 안쪽 폭을 넘으면 비율대로 줄이고, 최소 크기에서도 넘으면 그리기에서 가로만 맞춰 압축한다
+        titleFont = Math.max(minFont, Math.floor(titleFont * maxTitleW / widest));
+        widest = widestAt(titleFont);
+        if (widest > maxTitleW && titleFont > minFont) {
+          titleFont = Math.max(minFont, Math.floor(titleFont * maxTitleW / widest));
         }
       }
+      lineH = Math.round(titleFont * 1.2);
+      const titlePad = Math.round(titleFont * 0.15); // 제목 아래 여백(글자 크기에 비례)
+      titleH = titleLines.length * lineH + titlePad;
     }
-    const titleH = title ? Math.round(titleFont * 2.9) : 10;
     const cellW = (W - margin * 2 - gap * (cols - 1)) / cols;
     const cellH = (H - margin - titleH - gap * (rows - 1) - margin) / rows;
     const useRaw = sheetPhotos.length > 0;
@@ -1957,14 +1979,13 @@
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, W, H);
-      if (title) {
+      if (titleLines.length) {
         ctx.fillStyle = '#111111';
-        ctx.font = `700 ${titleFont}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
+        ctx.font = titleFontCss(titleFont);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const lineH = titleFont * 1.25;
-        const startY = margin + titleH / 2 - lineH * (titleLines.length - 1) / 2;
-        titleLines.forEach((ln, li) => ctx.fillText(ln, W / 2, startY + li * lineH));
+        const startY = margin + lineH / 2;
+        titleLines.forEach((ln, li) => ctx.fillText(ln, W / 2, startY + li * lineH, maxTitleW));
       }
       const chunk = source.slice(start, start + per);
       chunk.forEach((p, i) => {
@@ -2000,12 +2021,18 @@
       });
       pages.push(c);
     }
-    lastSheetGeom = { W, H, margin, gap, titleH, titleFont, cellW, cellH, cols, rows, per, pwMm, phMm };
+    lastSheetGeom = { W, H, margin, gap, titleH, titleFont, lineH, titleLines: titleLines.slice(), cellW, cellH, cols, rows, per, pwMm, phMm };
     return pages;
   }
 
   function sheetBaseName() {
-    const t = sheetTitleInput.value.trim().replace(/[\\/:*?"<>|\r\n]+/g, '-').slice(0, 40);
+    // 줄바꿈은 파일명이 깨지지 않게 '-'로 잇고, 쓸 수 없는 문자·연속 기호는 정리한다
+    const t = sheetTitleInput.value.trim()
+      .replace(/\s*[\r\n]+\s*/g, '-')
+      .replace(/[\\/:*?"<>|]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
     return t || `현장사진_${sheetPaperSel.value}_${todayStr()}`;
   }
 
@@ -2189,6 +2216,8 @@
     sheetTab.style.display = sheet ? '' : 'none';
     tabBoardBtn.classList.toggle('btn-primary', !sheet);
     tabSheetBtn.classList.toggle('btn-primary', sheet);
+    tabBoardBtn.setAttribute('aria-selected', String(!sheet));
+    tabSheetBtn.setAttribute('aria-selected', String(sheet));
     if (sheet) refreshSheetPreview();
   }
   tabBoardBtn.addEventListener('click', () => showTab('board'));
@@ -2383,7 +2412,7 @@
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return bytes;
   }
-  function escXml(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function escXml(s) { return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
   function buildSheetXlsxBlob() {
     if (!photos.length && !sheetPhotos.length) return null;
@@ -2391,7 +2420,8 @@
     const g = lastSheetGeom;
     const useRaw = sheetPhotos.length > 0;
     const source = useRaw ? sheetPhotos : photos;
-    const title = sheetTitleInput.value.trim();
+    // 줄바꿈 제목은 엑셀에서도 줄마다 한 행씩(셀 안 줄바꿈 대신) 나눠 넣어 XML·표시가 깨지지 않게 한다
+    const xlsxTitleLines = sheetTitleInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     const enc = new TextEncoder();
     // 사진 한 장씩 칸 비율로 잘라 이미지로
     const cellPxW = 760, cellPxH = Math.round(760 * g.cellH / g.cellW);
@@ -2420,7 +2450,12 @@
     let anchors = '', rowsXml = '', mergeCells = '', rowIdx = 0;
     const titleRows = [];
     for (let start = 0; start < source.length; start += g.per) {
-      if (title) { titleRows.push(rowIdx); rowsXml += `<row r="${rowIdx + 1}" ht="34" customHeight="1"><c r="A${rowIdx + 1}" t="inlineStr" s="1"><is><t>${escXml(title)}</t></is></c></row>`; mergeCells += `<mergeCell ref="A${rowIdx + 1}:${colLetters[g.cols - 1]}${rowIdx + 1}"/>`; rowIdx++; }
+      for (const tl of xlsxTitleLines) {
+        titleRows.push(rowIdx);
+        rowsXml += `<row r="${rowIdx + 1}" ht="34" customHeight="1"><c r="A${rowIdx + 1}" t="inlineStr" s="1"><is><t xml:space="preserve">${escXml(tl)}</t></is></c></row>`;
+        mergeCells += `<mergeCell ref="A${rowIdx + 1}:${colLetters[g.cols - 1]}${rowIdx + 1}"/>`;
+        rowIdx++;
+      }
       const chunk = Math.min(g.per, source.length - start);
       const pageRows = Math.ceil(chunk / g.cols);
       for (let r = 0; r < pageRows; r++) {
