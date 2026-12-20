@@ -1917,7 +1917,7 @@
     let [pwMm, phMm] = PAPERS[sheetPaperSel.value] || PAPERS.A4;
     if (sheetOrientSel.value === 'landscape') [pwMm, phMm] = [phMm, pwMm];
     const W = Math.round(pwMm / 25.4 * 200), H = Math.round(phMm / 25.4 * 200); // 200dpi
-    const margin = 56, gap = 24;
+    const margin = 110, gap = 40;
     const title = sheetTitleInput.value.trim();
     const maxTitleW = W - margin * 2;
     // 제목은 길이에 상관없이 같은 글자 크기·같은 높이로 고정 (폴더로 묶었을 때 일관성)
@@ -1994,8 +1994,8 @@
         ctx.fillRect(x, y, cellW, cellH);
         ctx.drawImage(off, dx, dy, dw, dh);
         ctx.restore();
-        ctx.strokeStyle = '#cccccc';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = 3;
         ctx.strokeRect(x, y, cellW, cellH);
       });
       pages.push(c);
