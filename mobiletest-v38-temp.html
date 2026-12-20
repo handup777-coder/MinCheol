@@ -59,6 +59,7 @@
       w.__mbHookedDoc = w.document;
       w.addEventListener('error', (e) => { R.errors.push(W + 'x' + H + ' error: ' + (e.message || '') + ' @' + (e.lineno || '') + ':' + (e.colno || '')); publish(); });
       w.addEventListener('unhandledrejection', (e) => { R.errors.push(W + 'x' + H + ' rejection: ' + String(e.reason)); publish(); });
+      try { w.sessionStorage.setItem('mb_sw_reload', '9'); } catch (e) {}
     } catch (e) {}
   }
   setInterval(hookWindow, 50);
@@ -213,11 +214,13 @@
       const order = ['sheetTitleInput', 'sheetZoomBar', 'sheetPreviewWrap', 'sheetSaveRow', 'sheetShareRow'];
       const tops = {};
       order.forEach((id) => { tops[id] = el(id).getBoundingClientRect().top; });
+      // 숨김 상태(zoomBar display:none)에선 좌표가 0이므로 빈 상태에선 DOM 순서와 보이는 요소 좌표를 본다
       const secSettings = d.querySelector('.sheet-ctrl-settings').getBoundingClientRect().top;
       const domOrder = Array.from(el('sheetSaveRow').parentElement.children).map((c) => c.id || c.className);
       note('domOrderEmpty', domOrder);
+      const idxWrap = domOrder.indexOf('sheetPreviewWrap'), idxZb = domOrder.indexOf('sheetZoomBar'), idxSave = domOrder.indexOf('sheetSaveRow'), idxShare = domOrder.indexOf('sheetShareRow');
       check('B1 layout order: title < settings < preview < zoomBar < saveRow < shareRow',
-        tops.sheetTitleInput < secSettings && secSettings < tops.sheetPreviewWrap && tops.sheetPreviewWrap < tops.sheetZoomBar && tops.sheetZoomBar < tops.sheetSaveRow && tops.sheetSaveRow < tops.sheetShareRow, { tops, secSettings });
+        tops.sheetTitleInput < secSettings && secSettings < tops.sheetPreviewWrap && idxWrap >= 0 && idxWrap < idxZb && idxZb < idxSave && idxSave < idxShare && tops.sheetPreviewWrap < tops.sheetSaveRow && tops.sheetSaveRow < tops.sheetShareRow, { tops, secSettings, domOrder });
       check('B2 empty state: note shown, preview/zoomBar hidden, save/share rows after zoomBar position',
         el('sheetEmptyNote').style.display === 'block' && el('sheetPreviewCanvas').style.display === 'none' && el('sheetZoomBar').style.display === 'none' && el('saveSheetBtn').disabled && el('shareSheetBtn').disabled, null);
       const of0 = noOverflow(w, d);
