@@ -2149,7 +2149,9 @@
         ctx.font = titleFontCss(titleFont);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const startY = margin + lineH / 2;
+        // 제목 영역 높이(titleH)는 2줄 기준으로 고정이다.
+        // 1줄 제목은 그 2줄 영역의 세로 가운데(위 여백과 제목 아래 여백이 대칭)에, 2줄은 기존처럼 첫 줄부터 그린다.
+        const startY = titleLines.length === 1 ? margin + (titleH - titlePad) / 2 : margin + lineH / 2;
         titleLines.forEach((ln, li) => ctx.fillText(ln, W / 2, startY + li * lineH, maxTitleW));
       }
       const chunk = source.slice(start, start + per);
