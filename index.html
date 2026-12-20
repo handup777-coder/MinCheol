@@ -769,7 +769,7 @@
           <button type="button" id="saveSheetXlsxBtn" disabled>📊 엑셀 저장</button>
         </div>
         <canvas id="sheetPreviewCanvas" style="display:none; width:100%; margin-top:12px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
-        <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">갤러리에서 고른 사진은 보드판 없이 그대로 들어가요. 안 고르면 위에 올린 보드 사진으로 만들어요. 사진이 분할 수보다 많으면 다음 장으로 이어져요. 미리보기에서 사진을 끌면 잘리는 위치를 맞출 수 있어요.</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">갤러리에서 고른 사진은 보드판 없이 그대로 들어가요. 안 고르면 위에 올린 보드 사진으로 만들어요. 사진이 분할 수보다 많으면 다음 장으로 이어져요. 미리보기에서 사진을 끌면 위치, 두 손가락으로 벌리면 확대·축소, 두 번 톡 누르면 원래대로 돌아가요.</div>
       </div>
     </section>
   </div>
@@ -1919,9 +1919,9 @@
           drawStampedCanvas(off, p);
         }
         if (sheetFitSel.value === 'cover') {
-          const scale = Math.max(cellW / off.width, cellH / off.height);
+          const o = sheetOffsets[start + i] || { x: 0.5, y: 0.5, z: 1 };
+          const scale = Math.max(cellW / off.width, cellH / off.height) * (o.z || 1);
           const sw = cellW / scale, sh = cellH / scale;
-          const o = sheetOffsets[start + i] || { x: 0.5, y: 0.5 };
           const sx = (off.width - sw) * o.x, sy = (off.height - sh) * o.y;
           ctx.drawImage(off, sx, sy, sw, sh, x, y, cellW, cellH);
           ctx.strokeStyle = '#cccccc';
@@ -2095,35 +2095,64 @@
   sheetPreviewCanvas.style.touchAction = 'none';
   sheetPreviewCanvas.style.cursor = 'grab';
   let sheetDrag = null;
-  sheetPreviewCanvas.addEventListener('pointerdown', (e) => {
-    if (!lastSheetGeom || sheetFitSel.value !== 'cover') return;
+  const sheetPointers = new Map();
+  function sheetCellAt(e) {
+    if (!lastSheetGeom) return null;
     const g = lastSheetGeom;
     const rect = sheetPreviewCanvas.getBoundingClientRect();
     const cx = (e.clientX - rect.left) / rect.width * g.W;
     const cy = (e.clientY - rect.top) / rect.height * g.H;
     const col = Math.floor((cx - g.margin) / (g.cellW + g.gap));
     const row = Math.floor((cy - g.margin - g.titleH) / (g.cellH + g.gap));
-    if (col < 0 || col >= g.cols || row < 0 || row >= g.rows) return;
+    if (col < 0 || col >= g.cols || row < 0 || row >= g.rows) return null;
     const idx = row * g.cols + col;
     const source = sheetPhotos.length ? sheetPhotos : photos;
-    if (idx >= Math.min(source.length, g.per)) return;
+    if (idx >= Math.min(source.length, g.per)) return null;
+    return { idx, rect };
+  }
+  function sheetImgSize(idx) {
+    const source = sheetPhotos.length ? sheetPhotos : photos;
     const p = source[idx];
-    let iw, ih;
-    if (sheetPhotos.length) { iw = p.img.naturalWidth; ih = p.img.naturalHeight; }
-    else { const t = document.createElement('canvas'); drawStampedCanvas(t, p); iw = t.width; ih = t.height; }
-    const scale = Math.max(g.cellW / iw, g.cellH / ih);
-    sheetDrag = {
-      idx, startX: e.clientX, startY: e.clientY,
-      rectW: rect.width, rectH: rect.height,
-      orig: { ...(sheetOffsets[idx] || { x: 0.5, y: 0.5 }) },
-      rangeX: iw - g.cellW / scale, rangeY: ih - g.cellH / scale, scale
-    };
+    if (sheetPhotos.length) return [p.img.naturalWidth, p.img.naturalHeight];
+    const t = document.createElement('canvas');
+    drawStampedCanvas(t, p);
+    return [t.width, t.height];
+  }
+  sheetPreviewCanvas.addEventListener('pointerdown', (e) => {
+    if (sheetFitSel.value !== 'cover') return;
+    const hit = sheetCellAt(e);
+    if (!hit) return;
+    sheetPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     sheetPreviewCanvas.setPointerCapture(e.pointerId);
+    const g = lastSheetGeom;
+    const [iw, ih] = sheetImgSize(hit.idx);
+    const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[hit.idx] || {}) };
+    if (sheetPointers.size === 2) {
+      const pts = [...sheetPointers.values()];
+      sheetDrag = { mode: 'pinch', idx: hit.idx, orig: o, startDist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) };
+    } else {
+      const scale = Math.max(g.cellW / iw, g.cellH / ih) * (o.z || 1);
+      sheetDrag = {
+        mode: 'drag', idx: hit.idx, startX: e.clientX, startY: e.clientY,
+        rectW: hit.rect.width, rectH: hit.rect.height, orig: o,
+        rangeX: iw - g.cellW / scale, rangeY: ih - g.cellH / scale, scale
+      };
+    }
     sheetPreviewCanvas.style.cursor = 'grabbing';
   });
   sheetPreviewCanvas.addEventListener('pointermove', (e) => {
     if (!sheetDrag || !lastSheetGeom) return;
+    if (sheetPointers.has(e.pointerId)) sheetPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const g = lastSheetGeom;
+    if (sheetDrag.mode === 'pinch' && sheetPointers.size >= 2) {
+      const pts = [...sheetPointers.values()];
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      const z = Math.max(1, Math.min(4, (sheetDrag.orig.z || 1) * dist / Math.max(1, sheetDrag.startDist)));
+      sheetOffsets[sheetDrag.idx] = { ...sheetDrag.orig, z };
+      refreshSheetPreview();
+      return;
+    }
+    if (sheetDrag.mode !== 'drag') return;
     const dxCanvas = (e.clientX - sheetDrag.startX) / sheetDrag.rectW * g.W;
     const dyCanvas = (e.clientY - sheetDrag.startY) / sheetDrag.rectH * g.H;
     const o = { ...sheetDrag.orig };
@@ -2132,9 +2161,28 @@
     sheetOffsets[sheetDrag.idx] = o;
     refreshSheetPreview();
   });
-  const endSheetDrag = () => { sheetDrag = null; sheetPreviewCanvas.style.cursor = 'grab'; };
+  const endSheetDrag = (e) => {
+    sheetPointers.delete(e.pointerId);
+    if (sheetPointers.size === 0) { sheetDrag = null; sheetPreviewCanvas.style.cursor = 'grab'; }
+  };
   sheetPreviewCanvas.addEventListener('pointerup', endSheetDrag);
   sheetPreviewCanvas.addEventListener('pointercancel', endSheetDrag);
+  sheetPreviewCanvas.addEventListener('dblclick', (e) => {
+    const hit = sheetCellAt(e);
+    if (!hit) return;
+    delete sheetOffsets[hit.idx];
+    refreshSheetPreview();
+  });
+  sheetPreviewCanvas.addEventListener('wheel', (e) => {
+    if (sheetFitSel.value !== 'cover') return;
+    const hit = sheetCellAt(e);
+    if (!hit) return;
+    e.preventDefault();
+    const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[hit.idx] || {}) };
+    o.z = Math.max(1, Math.min(4, (o.z || 1) * (e.deltaY < 0 ? 1.1 : 0.9)));
+    sheetOffsets[hit.idx] = o;
+    refreshSheetPreview();
+  }, { passive: false });
 
   saveSheetPdfBtn.addEventListener('click', () => {
     if (!photos.length && !sheetPhotos.length) return;
@@ -2221,9 +2269,9 @@
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cellPxW, cellPxH);
       if (sheetFitSel.value === 'cover') {
-        const scale = Math.max(cellPxW / off.width, cellPxH / off.height);
+        const o = sheetOffsets[idx] || { x: 0.5, y: 0.5, z: 1 };
+        const scale = Math.max(cellPxW / off.width, cellPxH / off.height) * (o.z || 1);
         const sw = cellPxW / scale, sh = cellPxH / scale;
-        const o = sheetOffsets[idx] || { x: 0.5, y: 0.5 };
         ctx.drawImage(off, (off.width - sw) * o.x, (off.height - sh) * o.y, sw, sh, 0, 0, cellPxW, cellPxH);
       } else {
         const scale = Math.min(cellPxW / off.width, cellPxH / off.height);
