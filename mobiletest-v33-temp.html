@@ -351,12 +351,17 @@
     await sleep(120);
     {
       const w = W(), d = D();
+      const realVV = w.visualViewport;
       const proto = Object.getPrototypeOf(w);
       const fake = {
         _h: 800, offsetTop: 0, width: 360, scale: 1, _ls: {},
         addEventListener(t, fn) { (this._ls[t] = this._ls[t] || []).push(fn); },
         removeEventListener() {},
-        dispatch(t) { (this._ls[t] || []).forEach((fn) => { try { fn(new w.Event(t)); } catch (e) { R.errors.push('vv handler: ' + e); } }); }
+        dispatch(t) {
+          (this._ls[t] || []).forEach((fn) => { try { fn(new w.Event(t)); } catch (e) { R.errors.push('vv handler: ' + e); } });
+          // 앱은 로드 시 실제 visualViewport 객체에 resize/scroll 리스너를 붙였으므로 실제 객체에도 이벤트를 보낸다
+          try { if (realVV && realVV.dispatchEvent) realVV.dispatchEvent(new w.Event(t)); } catch (e) {}
+        }
       };
       Object.defineProperty(fake, 'height', { get() { return this._h; } });
       let vvOk = false;
@@ -462,12 +467,16 @@
     const ok = await selectSheetCell();
     await sleep(150);
     const w = W(), d = D();
+    const realVV = w.visualViewport;
     const proto = Object.getPrototypeOf(w);
     const fake = {
       _h: 500, offsetTop: 0, width: 360, scale: 1, _ls: {},
       addEventListener(t, fn) { (this._ls[t] = this._ls[t] || []).push(fn); },
       removeEventListener() {},
-      dispatch(t) { (this._ls[t] || []).forEach((fn) => { try { fn(new w.Event(t)); } catch (e) {} }); }
+      dispatch(t) {
+        (this._ls[t] || []).forEach((fn) => { try { fn(new w.Event(t)); } catch (e) {} });
+        try { if (realVV && realVV.dispatchEvent) realVV.dispatchEvent(new w.Event(t)); } catch (e) {}
+      }
     };
     Object.defineProperty(fake, 'height', { get() { return this._h; } });
     try { Object.defineProperty(w, 'visualViewport', { configurable: true, get: () => fake }); } catch (e) { R.errors.push('vv define: ' + e); }
