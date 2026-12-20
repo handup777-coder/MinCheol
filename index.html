@@ -2767,7 +2767,10 @@
     try { localStorage.setItem(SHEET_RECENT_TITLES_KEY, JSON.stringify(list.slice(0, 4))); } catch (e) {}
     renderRecentTitleChips();
   }
-  sheetTitleInput.addEventListener('blur', () => rememberSheetTitle(sheetTitleInput.value));
+  // 포커스가 빠지는 순간 칩을 곧바로 다시 그리면, 제목 입력 중 칩을 누를 때 blur로 칩 위치가 바뀌어 클릭이 어긋난다 → 잠시 뒤 반영
+  sheetTitleInput.addEventListener('blur', () => {
+    setTimeout(() => rememberSheetTitle(sheetTitleInput.value), 200);
+  });
   renderRecentTitleChips();
 
   function showTab(which) {
