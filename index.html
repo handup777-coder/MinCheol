@@ -1934,38 +1934,46 @@
     const W = Math.round(pwMm / 25.4 * 200), H = Math.round(phMm / 25.4 * 200); // 200dpi
     const margin = 56, gap = 24;
     const maxTitleW = W - margin * 2;
-    // 제목: Enter(줄바꿈)로 나눈 줄마다 앞뒤 공백만 정리하고 빈 줄은 뺀다 (최대 6줄)
-    let titleLines = sheetTitleInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-    if (titleLines.length > 6) {
-      titleLines = titleLines.slice(0, 6);
-      titleLines[5] += ' …';
-    }
+    // 제목: 글자 크기는 제목 내용·줄 수와 상관없이 항상 같은 고정 크기 (폴더로 묶은 출력물끼리 일관성)
+    // A4 기준 약 76~84px(세로 79, 가로 82), A3 등 큰 용지는 비례해서 커진다
+    const titleFont = Math.floor(Math.min(W * 0.048, H * 0.05));
     const titleFontCss = (px) => `700 ${px}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
-    let titleFont = 0, lineH = 0, titleH = 10;
-    if (titleLines.length) {
-      // 가변 글자 크기: 줄 수(1줄이든 여러 줄이든)와 상관없이 같은 기본 상한(세로 A4 기준 약 140px)을 쓰고,
-      // 오직 가장 긴 한 줄의 가로 폭이 안쪽 폭(maxTitleW)을 넘을 때만 그 폭에 맞춰 줄인다 (폴더 출력물끼리 크기 일관성)
-      const maxFont = Math.floor(Math.min(W * 0.085, H * 0.062));
-      const minFont = 50;
+    const MAX_TITLE_LINES = 2;
+    const lineH = Math.round(titleFont * 1.22);
+    // Enter(줄바꿈)로 나눈 줄들을 기준으로 하되, 한 줄이 안쪽 폭을 넘으면 글자 단위로 자동 줄바꿈.
+    // 제목 칸은 1줄이든 2줄이든 항상 2줄 높이로 고정해 사진 시작 위치가 장마다 같다 (2줄을 넘으면 끝을 …로)
+    const rawTitleLines = sheetTitleInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const titleLines = [];
+    if (rawTitleLines.length) {
       const mctx = document.createElement('canvas').getContext('2d');
-      const widestAt = (px) => {
-        mctx.font = titleFontCss(px);
-        return Math.max(...titleLines.map((ln) => mctx.measureText(ln).width));
-      };
-      titleFont = maxFont;
-      let widest = widestAt(titleFont);
-      if (widest > maxTitleW) {
-        // 가장 긴 줄이 안쪽 폭을 넘으면 비율대로 줄이고, 최소 크기에서도 넘으면 그리기에서 가로만 맞춰 압축한다
-        titleFont = Math.max(minFont, Math.floor(titleFont * maxTitleW / widest));
-        widest = widestAt(titleFont);
-        if (widest > maxTitleW && titleFont > minFont) {
-          titleFont = Math.max(minFont, Math.floor(titleFont * maxTitleW / widest));
+      mctx.font = titleFontCss(titleFont);
+      let truncated = false;
+      for (const rl of rawTitleLines) {
+        let rest = rl;
+        while (rest.length) {
+          if (titleLines.length >= MAX_TITLE_LINES) { truncated = true; break; }
+          let cut = rest.length;
+          while (cut > 1 && mctx.measureText(rest.slice(0, cut)).width > maxTitleW) cut--;
+          if (cut < rest.length) {
+            // 영문 등은 단어 중간 대신 가까운 띄어쓰기 자리에서 줄을 바꾼다
+            const sp = rest.lastIndexOf(' ', cut - 1);
+            if (sp > 0 && sp >= cut * 0.5) cut = sp;
+          }
+          const seg = rest.slice(0, cut).trim();
+          rest = rest.slice(cut).trimStart();
+          if (seg) titleLines.push(seg);
+          if (titleLines.length >= MAX_TITLE_LINES) { if (rest.length) truncated = true; break; }
         }
+        if (truncated) break;
       }
-      lineH = Math.round(titleFont * 1.2);
-      const titlePad = Math.round(titleFont * 0.15); // 제목 아래 여백(글자 크기에 비례)
-      titleH = titleLines.length * lineH + titlePad;
+      if (truncated && titleLines.length) {
+        let last = titleLines[titleLines.length - 1];
+        while (last && mctx.measureText(last + '…').width > maxTitleW) last = last.slice(0, -1);
+        titleLines[titleLines.length - 1] = last + '…';
+      }
     }
+    const titlePad = Math.round(titleFont * 0.22); // 제목 아래 여백
+    const titleH = titleLines.length ? MAX_TITLE_LINES * lineH + titlePad : 10;
     const cellW = (W - margin * 2 - gap * (cols - 1)) / cols;
     const cellH = (H - margin - titleH - gap * (rows - 1) - margin) / rows;
     const useRaw = sheetPhotos.length > 0;
