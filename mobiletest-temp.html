@@ -7,5 +7,14 @@ const p = new URLSearchParams(location.search);
 const w = Number(p.get('w')) || 360, h = Number(p.get('h')) || 800;
 const f = document.getElementById('f');
 f.width = w; f.height = h;
+// 모바일처럼 스크롤바가 폭을 차지하지 않게 숨긴다
+f.addEventListener('load', () => {
+  try {
+    const d = f.contentDocument;
+    const st = d.createElement('style');
+    st.textContent = 'html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}html,body{scrollbar-width:none!important;}';
+    d.head.appendChild(st);
+  } catch (e) {}
+});
 f.src = './?v=' + Date.now();
 </script></body></html>
