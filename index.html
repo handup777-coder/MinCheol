@@ -748,13 +748,25 @@
             <option value="6">6분할 (2×3)</option>
             <option value="9">9분할 (3×3)</option>
           </select>
+          <label for="sheetPaperSel" style="font-size:13px; font-weight:600;">용지</label>
+          <select id="sheetPaperSel" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px;">
+            <option value="A4" selected>A4</option>
+            <option value="A3">A3</option>
+            <option value="B4">B4</option>
+            <option value="Letter">레터</option>
+          </select>
+          <select id="sheetOrientSel" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px;">
+            <option value="portrait" selected>세로</option>
+            <option value="landscape">가로</option>
+          </select>
           <label for="sheetFitSel" style="font-size:13px; font-weight:600;">사진 맞춤</label>
           <select id="sheetFitSel" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px;">
             <option value="cover" selected>칸에 꽉 채우기 (일부 잘림)</option>
             <option value="contain">사진 전체 보이기 (빈 공간 생김)</option>
           </select>
-          <button type="button" class="btn-primary" id="saveSheetPdfBtn" disabled>📄 A4 PDF 저장</button>
-          <button type="button" id="saveSheetImgBtn" disabled>🖼 A4 사진 저장</button>
+          <button type="button" class="btn-primary" id="saveSheetPdfBtn" disabled>📄 PDF 저장</button>
+          <button type="button" id="saveSheetImgBtn" disabled>🖼 사진 저장</button>
+          <button type="button" id="saveSheetXlsxBtn" disabled>📊 엑셀 저장</button>
         </div>
         <canvas id="sheetPreviewCanvas" style="display:none; width:100%; margin-top:12px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
         <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">갤러리에서 고른 사진은 보드판 없이 그대로 들어가요. 안 고르면 위에 올린 보드 사진으로 만들어요. 사진이 분할 수보다 많으면 다음 장으로 이어져요. 미리보기에서 사진을 끌면 잘리는 위치를 맞출 수 있어요.</div>
@@ -884,6 +896,9 @@
   const clearSheetPhotosBtn = document.getElementById('clearSheetPhotosBtn');
   const sheetThumbStrip = document.getElementById('sheetThumbStrip');
   const sheetFitSel = document.getElementById('sheetFitSel');
+  const sheetPaperSel = document.getElementById('sheetPaperSel');
+  const sheetOrientSel = document.getElementById('sheetOrientSel');
+  const saveSheetXlsxBtn = document.getElementById('saveSheetXlsxBtn');
   const sheetPreviewCanvas = document.getElementById('sheetPreviewCanvas');
   const tabBoardBtn = document.getElementById('tabBoardBtn');
   const tabSheetBtn = document.getElementById('tabSheetBtn');
@@ -1197,6 +1212,7 @@
     saveAllBtn.disabled = !hasPhotos;
     saveSheetPdfBtn.disabled = !(hasPhotos || sheetPhotos.length);
     saveSheetImgBtn.disabled = !(hasPhotos || sheetPhotos.length);
+    saveSheetXlsxBtn.disabled = !(hasPhotos || sheetPhotos.length);
 
     const rows = getActiveRows();
     textSummaryBox.textContent = rows.map(r => `[${r.label}] ${r.value}`).join('\n');
@@ -1864,7 +1880,10 @@
   function renderSheetCanvases() {
     const per = Number(sheetLayoutSel.value) || 4;
     const [cols, rows] = SHEET_LAYOUTS[String(per)] || [2, 2];
-    const W = 1748, H = 2480; // A4 200dpi
+    const PAPERS = { A4: [210, 297], A3: [297, 420], B4: [257, 364], Letter: [216, 279] };
+    let [pwMm, phMm] = PAPERS[sheetPaperSel.value] || PAPERS.A4;
+    if (sheetOrientSel.value === 'landscape') [pwMm, phMm] = [phMm, pwMm];
+    const W = Math.round(pwMm / 25.4 * 200), H = Math.round(phMm / 25.4 * 200); // 200dpi
     const margin = 90, gap = 36;
     const title = sheetTitleInput.value.trim();
     const titleH = title ? 150 : 30;
@@ -1920,7 +1939,7 @@
       });
       pages.push(c);
     }
-    lastSheetGeom = { W, H, margin, gap, titleH, cellW, cellH, cols, rows, per };
+    lastSheetGeom = { W, H, margin, gap, titleH, cellW, cellH, cols, rows, per, pwMm, phMm };
     return pages;
   }
 
@@ -1961,8 +1980,9 @@
     obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${n} >>`);
     canvases.forEach((c, i) => {
       const pageNum = 3 + i * 3, contNum = 4 + i * 3, imgNum = 5 + i * 3;
-      obj(pageNum, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im${i} ${imgNum} 0 R >> >> /Contents ${contNum} 0 R >>`);
-      const content = `q 595.28 0 0 841.89 0 0 cm /Im${i} Do Q`;
+      const pwPt = (lastSheetGeom.pwMm * 72 / 25.4).toFixed(2), phPt = (lastSheetGeom.phMm * 72 / 25.4).toFixed(2);
+      obj(pageNum, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pwPt} ${phPt}] /Resources << /XObject << /Im${i} ${imgNum} 0 R >> >> /Contents ${contNum} 0 R >>`);
+      const content = `q ${pwPt} 0 0 ${phPt} 0 0 cm /Im${i} Do Q`;
       obj(contNum, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
       obj(imgNum, () => {
         push(`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegs[i].length} >>\nstream\n`);
@@ -2054,6 +2074,10 @@
     refreshSheetPreview();
   });
   sheetLayoutSel.addEventListener('change', refreshSheetPreview);
+  sheetPaperSel.value = localStorage.getItem('mb_sheet_paper') || 'A4';
+  sheetOrientSel.value = localStorage.getItem('mb_sheet_orient') || 'portrait';
+  sheetPaperSel.addEventListener('change', () => { localStorage.setItem('mb_sheet_paper', sheetPaperSel.value); refreshSheetPreview(); });
+  sheetOrientSel.addEventListener('change', () => { localStorage.setItem('mb_sheet_orient', sheetOrientSel.value); refreshSheetPreview(); });
   sheetTitleInput.addEventListener('input', refreshSheetPreview);
 
   function showTab(which) {
@@ -2131,6 +2155,131 @@
       await new Promise(r => setTimeout(r, 320));
     }
     showToast(`A4 ${pages.length}장 사진을 저장했어요`);
+  });
+
+  // ===== 엑셀(.xlsx) 저장: 사진들을 칸에 넣어 편집 가능한 파일로 =====
+  function crc32(bytes) {
+    let table = crc32.table;
+    if (!table) {
+      table = crc32.table = new Int32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+        table[n] = c;
+      }
+    }
+    let crc = -1;
+    for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ table[(crc ^ bytes[i]) & 0xFF];
+    return (crc ^ -1) >>> 0;
+  }
+  function zipStore(files) { // files: [{name, bytes}]
+    const enc = new TextEncoder();
+    const parts = [], central = [];
+    let pos = 0;
+    const u16 = v => new Uint8Array([v & 255, (v >> 8) & 255]);
+    const u32 = v => new Uint8Array([v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255]);
+    for (const f of files) {
+      const nameBytes = enc.encode(f.name);
+      const crc = crc32(f.bytes);
+      const local = [u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0), u32(crc), u32(f.bytes.length), u32(f.bytes.length), u16(nameBytes.length), u16(0), nameBytes, f.bytes];
+      const localLen = local.reduce((s, p) => s + p.length, 0);
+      central.push([u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0), u32(crc), u32(f.bytes.length), u32(f.bytes.length), u16(nameBytes.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(pos), nameBytes]);
+      parts.push(...local);
+      pos += localLen;
+    }
+    const centralStart = pos;
+    let centralLen = 0;
+    for (const c of central) { parts.push(...c); centralLen += c.reduce((s, p) => s + p.length, 0); }
+    parts.push(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(centralLen), u32(centralStart), u16(0));
+    return new Blob(parts, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function canvasJpegBytes(c, q = 0.9) {
+    const b64 = c.toDataURL('image/jpeg', q).split(',')[1];
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  function escXml(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  saveSheetXlsxBtn.addEventListener('click', () => {
+    if (!photos.length && !sheetPhotos.length) return;
+    renderSheetCanvases(); // lastSheetGeom 갱신
+    const g = lastSheetGeom;
+    const useRaw = sheetPhotos.length > 0;
+    const source = useRaw ? sheetPhotos : photos;
+    const title = sheetTitleInput.value.trim();
+    const enc = new TextEncoder();
+    // 사진 한 장씩 칸 비율로 잘라 이미지로
+    const cellPxW = 760, cellPxH = Math.round(760 * g.cellH / g.cellW);
+    const media = source.map((p, idx) => {
+      const off = document.createElement('canvas');
+      if (useRaw) { off.width = p.img.naturalWidth; off.height = p.img.naturalHeight; off.getContext('2d').drawImage(p.img, 0, 0); }
+      else drawStampedCanvas(off, p);
+      const c = document.createElement('canvas');
+      c.width = cellPxW; c.height = cellPxH;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cellPxW, cellPxH);
+      if (sheetFitSel.value === 'cover') {
+        const scale = Math.max(cellPxW / off.width, cellPxH / off.height);
+        const sw = cellPxW / scale, sh = cellPxH / scale;
+        const o = sheetOffsets[idx] || { x: 0.5, y: 0.5 };
+        ctx.drawImage(off, (off.width - sw) * o.x, (off.height - sh) * o.y, sw, sh, 0, 0, cellPxW, cellPxH);
+      } else {
+        const scale = Math.min(cellPxW / off.width, cellPxH / off.height);
+        const dw = off.width * scale, dh = off.height * scale;
+        ctx.drawImage(off, (cellPxW - dw) / 2, (cellPxH - dh) / 2, dw, dh);
+      }
+      return canvasJpegBytes(c);
+    });
+    // 배치: 제목 1행 + 사진 행들 (페이지마다 반복)
+    const colLetters = 'ABCDEFGHIJ';
+    const imgWpx = 380, imgHpx = Math.round(380 * g.cellH / g.cellW);
+    const colWidth = Math.round(imgWpx / 7); // 엑셀 열 너비 단위 근사
+    const rowHeightPt = Math.round(imgHpx * 72 / 96);
+    let anchors = '', rowsXml = '', rowIdx = 0;
+    const titleRows = [];
+    for (let start = 0; start < source.length; start += g.per) {
+      if (title) { titleRows.push(rowIdx); rowsXml += `<row r="${rowIdx + 1}" ht="30" customHeight="1"><c r="A${rowIdx + 1}" t="inlineStr"><is><t>${escXml(title)}</t></is></c></row>`; rowIdx++; }
+      const chunk = Math.min(g.per, source.length - start);
+      const pageRows = Math.ceil(chunk / g.cols);
+      for (let r = 0; r < pageRows; r++) {
+        rowsXml += `<row r="${rowIdx + 1}" ht="${rowHeightPt}" customHeight="1"></row>`;
+        for (let col = 0; col < g.cols; col++) {
+          const i = start + r * g.cols + col;
+          if (i >= source.length) break;
+          const cx = Math.round(imgWpx * 9525), cy = Math.round(imgHpx * 9525);
+          anchors += `<xdr:oneCellAnchor><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${rowIdx}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="사진${i + 1}"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${i + 1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
+        }
+        rowIdx++;
+      }
+    }
+    const paperCodes = { A4: 9, A3: 8, B4: 12, Letter: 1 };
+    const colsXml = Array.from({ length: g.cols }, (_, i) => `<col min="${i + 1}" max="${i + 1}" width="${colWidth}" customWidth="1"/>`).join('');
+    const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetViews><sheetView workbookViewId="0"/></sheetViews><cols>${colsXml}</cols><sheetData>${rowsXml}</sheetData><pageSetup paperSize="${paperCodes[sheetPaperSel.value] || 9}" orientation="${sheetOrientSel.value}" fitToPage="1"/><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><drawing r:id="rId1"/></worksheet>`;
+    const drawingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${anchors}</xdr:wsDr>`;
+    const drawingRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${media.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${i + 1}.jpg"/>`).join('')}</Relationships>`;
+    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`;
+    const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+    const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="사진" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+    const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`;
+    const sheetRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`;
+    const files = [
+      { name: '[Content_Types].xml', bytes: enc.encode(contentTypes) },
+      { name: '_rels/.rels', bytes: enc.encode(rootRels) },
+      { name: 'xl/workbook.xml', bytes: enc.encode(workbook) },
+      { name: 'xl/_rels/workbook.xml.rels', bytes: enc.encode(workbookRels) },
+      { name: 'xl/worksheets/sheet1.xml', bytes: enc.encode(sheetXml) },
+      { name: 'xl/worksheets/_rels/sheet1.xml.rels', bytes: enc.encode(sheetRels) },
+      { name: 'xl/drawings/drawing1.xml', bytes: enc.encode(drawingXml) },
+      { name: 'xl/drawings/_rels/drawing1.xml.rels', bytes: enc.encode(drawingRels) },
+      ...media.map((b, i) => ({ name: `xl/media/image${i + 1}.jpg`, bytes: b }))
+    ];
+    const blob = zipStore(files);
+    const url = URL.createObjectURL(blob);
+    triggerDownloadUrl(url, `${sheetBaseName()}.xlsx`);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast(`엑셀 파일을 저장했어요 (사진 ${source.length}장)`);
   });
 
   syncOptUI();
