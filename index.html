@@ -783,6 +783,12 @@
   .sheet-zb-move-btn:disabled {
     opacity: .4;
   }
+  .sheet-zb-zoom-toggle {
+    flex: 0 0 auto;
+    padding: 8px 10px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
   /* 설명 입력 바로 위: 현재 선택 사진 미니 바 (썸네일·순번·이전/다음) */
   #sheetCaptionPhotoBar {
     display: flex;
@@ -793,9 +799,9 @@
     max-width: 100%;
   }
   .sheet-caption-thumb {
-    flex: 0 0 56px;
-    width: 56px;
-    height: 56px;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
     border-radius: 8px;
     object-fit: cover;
     border: 1px solid var(--border);
@@ -1024,9 +1030,10 @@
       <div style="margin-top:14px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2);">
         <div style="font-size:13px; font-weight:700; margin-bottom:8px;">📋 사진 대지</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
-          <button type="button" class="btn-accent btn-sm" id="pickSheetPhotosBtn">🖼 갤러리에서 사진 선택</button>
+          <button type="button" class="btn-accent btn-sm" id="pickSheetPhotosBtn">🖼 갤러리에서 사진 고르기</button>
+          <button type="button" class="btn-sm" id="importBoardPhotosBtn">📋 보드판 사진 가져오기</button>
           <span id="sheetPhotoCount" style="font-size:13px; font-weight:600;">선택한 사진 0장</span>
-          <button type="button" class="btn-sm" id="clearSheetPhotosBtn" style="display:none;">비우기</button>
+          <button type="button" class="btn-sm" id="clearSheetPhotosBtn" style="display:none;" aria-label="사진 대지 비우기">🗑 비우기</button>
           <input type="file" id="sheetFileInput" accept="image/*" multiple hidden>
         </div>
         <div id="sheetThumbStrip" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:8px; min-width:0; max-width:100%;"></div>
@@ -1097,19 +1104,7 @@
         </div>
         <canvas id="sheetPreviewCanvas" style="display:none; width:100%; margin-top:8px; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
         <div id="sheetEmptyNote" style="display:block; margin-top:10px; padding:20px 12px; border:1px dashed var(--border); border-radius:10px; text-align:center; font-size:13px; color:var(--text-muted); line-height:1.55; box-sizing:border-box; max-width:100%;">갤러리에서 고른 사진으로 대지를 만들어요. (저장한 보드 사진도 갤러리에서 불러올 수 있어요)</div>
-        <div id="sheetZoomBar" style="display:none; flex-direction:column; gap:8px; align-items:stretch; margin-top:10px; width:100%; min-width:0; max-width:100%; box-sizing:border-box;">
-          <div class="sheet-zb-row">
-            <span id="sheetSelLabel" class="sheet-zb-label">사진 선택</span>
-            <button type="button" class="btn-sm sheet-zb-btn" id="sheetZoomOutBtn" aria-label="축소">−</button>
-            <input type="range" id="sheetZoomRange" min="20" max="400" value="100">
-            <button type="button" class="btn-sm sheet-zb-btn" id="sheetZoomInBtn" aria-label="확대">+</button>
-            <span id="sheetZoomVal">100%</span>
-          </div>
-          <div class="sheet-zb-row">
-            <span class="sheet-zb-label sheet-zb-order-label">순서</span>
-            <button type="button" class="btn-sm sheet-zb-move-btn" id="sheetMovePrevBtn" title="사진 순서 앞으로" aria-label="사진 순서 앞으로">◀ 앞</button>
-            <button type="button" class="btn-sm sheet-zb-move-btn" id="sheetMoveNextBtn" title="사진 순서 뒤로" aria-label="사진 순서 뒤로">뒤 ▶</button>
-          </div>
+        <div id="sheetZoomBar" style="display:none; flex-direction:column; gap:6px; align-items:stretch; margin-top:10px; width:100%; min-width:0; max-width:100%; box-sizing:border-box;">
           <div class="sheet-zb-row" id="sheetCaptionPhotoBar">
             <img id="sheetCaptionThumb" class="sheet-caption-thumb" alt="선택한 사진 썸네일">
             <span id="sheetCaptionPos" class="sheet-caption-pos">- / -</span>
@@ -1123,6 +1118,19 @@
             <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 전">작업 전</button>
             <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 중">작업 중</button>
             <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 후">작업 후</button>
+          </div>
+          <div class="sheet-zb-row sheet-zb-order-row">
+            <span class="sheet-zb-label sheet-zb-order-label">순서</span>
+            <button type="button" class="btn-sm sheet-zb-move-btn" id="sheetMovePrevBtn" title="사진 순서 앞으로" aria-label="사진 순서 앞으로">◀ 앞</button>
+            <button type="button" class="btn-sm sheet-zb-move-btn" id="sheetMoveNextBtn" title="사진 순서 뒤로" aria-label="사진 순서 뒤로">뒤 ▶</button>
+            <button type="button" class="btn-sm sheet-zb-zoom-toggle" id="sheetZoomToggleBtn" aria-expanded="false" aria-controls="sheetZoomPanel" title="확대·축소 조절 펼치기/접기">🔍 100% ▾</button>
+          </div>
+          <div class="sheet-zb-row" id="sheetZoomPanel" style="display:none;">
+            <span id="sheetSelLabel" class="sheet-zb-label">사진 선택</span>
+            <button type="button" class="btn-sm sheet-zb-btn" id="sheetZoomOutBtn" aria-label="축소">−</button>
+            <input type="range" id="sheetZoomRange" min="20" max="400" value="100">
+            <button type="button" class="btn-sm sheet-zb-btn" id="sheetZoomInBtn" aria-label="확대">+</button>
+            <span id="sheetZoomVal">100%</span>
           </div>
         </div>
         <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">갤러리에서 고른 사진으로 대지를 만들어요. 사진이 분할 수보다 많으면 다음 장으로 이어져요. 미리보기에서 사진을 끌면 위치, 두 손가락으로 벌리면 확대·축소, 두 번 톡 누르면 원래대로 돌아가요.</div>
@@ -1248,6 +1256,7 @@
   const saveFormatSel = document.getElementById('saveFormatSel');
   const pickSheetPhotosBtn = document.getElementById('pickSheetPhotosBtn');
   const sheetFileInput = document.getElementById('sheetFileInput');
+  const importBoardPhotosBtn = document.getElementById('importBoardPhotosBtn');
   const sheetPhotoCount = document.getElementById('sheetPhotoCount');
   const clearSheetPhotosBtn = document.getElementById('clearSheetPhotosBtn');
   const sheetThumbStrip = document.getElementById('sheetThumbStrip');
@@ -1270,6 +1279,9 @@
   const sheetSelLabel = document.getElementById('sheetSelLabel');
   const sheetZoomOutBtn = document.getElementById('sheetZoomOutBtn');
   const sheetZoomInBtn = document.getElementById('sheetZoomInBtn');
+  const sheetZoomPanel = document.getElementById('sheetZoomPanel');
+  const sheetZoomToggleBtn = document.getElementById('sheetZoomToggleBtn');
+  let sheetZoomOpen = false; // 확대·축소 조절 줄 펼침 상태(기본 접힘)
   const sheetMovePrevBtn = document.getElementById('sheetMovePrevBtn');
   const sheetMoveNextBtn = document.getElementById('sheetMoveNextBtn');
   const sheetCaptionThumb = document.getElementById('sheetCaptionThumb');
@@ -2907,6 +2919,28 @@
   }
 
   pickSheetPhotosBtn.addEventListener('click', () => sheetFileInput.click());
+  // 보드판 탭의 photos를 drawStampedCanvas()로 렌더링한 완성본(보드판 포함)으로 사진 대지에 수동으로 가져온다
+  importBoardPhotosBtn.addEventListener('click', async () => {
+    if (!photos.length) { showToast('보드판에 사진이 없어요'); return; }
+    const added = [];
+    for (const p of photos.slice()) {
+      const off = document.createElement('canvas');
+      drawStampedCanvas(off, p);
+      let dataUrl = '';
+      try { dataUrl = off.toDataURL('image/jpeg', 0.92); } catch (e) { dataUrl = ''; }
+      if (!dataUrl) continue;
+      const img = await loadImageFromSrc(dataUrl);
+      if (!img) continue;
+      added.push({ img, url: dataUrl, name: p.name || '', dataUrl });
+    }
+    if (!added.length) { showToast('보드판 사진을 가져오지 못했어요'); return; }
+    sheetPhotos.push(...added);
+    scheduleDraftSave();
+    refreshSheetUI();
+    renderPreview();
+    refreshSheetPreview();
+    showToast(`보드판 사진 ${added.length}장을 사진 대지에 가져왔어요`);
+  });
   sheetFileInput.addEventListener('change', async () => {
     const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="18"/><name val="맑은 고딕"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs></styleSheet>`;
     const files = [...sheetFileInput.files].filter(f => f.type.startsWith('image/'));
@@ -2946,18 +2980,31 @@
     sheetCaptions = {};
     sheetSelIdx = -1;
     sheetPage = 0;
-    scheduleDraftSave();
+    sheetZoomOpen = false;
+    sheetCaptionThumbKey = '';
+    sheetCaptionInput.value = '';
+    // 보드판 photos는 건드리지 않고, 사진 대지가 비었다는 상태를 IndexedDB draft에 즉시 반영한다
+    if (photos.length) saveDraftNow();
+    else clearDraftNow();
     refreshSheetUI();
     renderPreview();
     refreshSheetPreview();
   });
 
+  function syncSheetZoomPanel() {
+    const z = (sheetSelIdx >= 0 && (sheetOffsets[sheetSelIdx] || {}).z) || 1;
+    sheetZoomPanel.style.display = sheetZoomOpen ? 'flex' : 'none';
+    sheetZoomToggleBtn.setAttribute('aria-expanded', String(sheetZoomOpen));
+    sheetZoomToggleBtn.textContent = `🔍 ${Math.round(z * 100)}% ${sheetZoomOpen ? '▴' : '▾'}`;
+  }
   function refreshSheetPreview() {
     if (!sheetPhotos.length) {
       sheetPreviewCanvas.style.display = 'none';
       sheetPageNav.style.display = 'none';
       sheetZoomBar.style.display = 'none';
       if (sheetEmptyNote) sheetEmptyNote.style.display = 'block';
+      sheetZoomOpen = false;
+      sheetZoomPanel.style.display = 'none';
       saveSheetBtn.disabled = true;
       shareSheetBtn.disabled = true;
       return;
@@ -2991,6 +3038,7 @@
       pctx.strokeRect(g.margin + col * (g.cellW + g.gap), ry, g.cellW, rh);
     }
     sheetZoomBar.style.display = sheetSelIdx >= 0 ? 'flex' : 'none';
+    if (sheetSelIdx < 0) { sheetZoomOpen = false; sheetZoomPanel.style.display = 'none'; }
     if (sheetSelIdx >= 0) {
       const src = getSheetSource();
       const srcLen = src.length;
@@ -3012,6 +3060,7 @@
       const cap = sheetCaptions[sheetSelIdx] || '';
       if (sheetCaptionInput.value !== cap) sheetCaptionInput.value = cap;
       syncCaptionTagButtons();
+      syncSheetZoomPanel();
     }
     sheetPreviewCanvas.style.display = 'block';
     sheetPageNav.style.display = pages.length > 1 ? 'flex' : 'none';
@@ -3030,6 +3079,10 @@
   sheetZoomRange.addEventListener('input', () => setSheetZoom(Number(sheetZoomRange.value) / 100));
   sheetZoomOutBtn.addEventListener('click', () => setSheetZoom(((sheetOffsets[sheetSelIdx] || {}).z || 1) * 0.85));
   sheetZoomInBtn.addEventListener('click', () => setSheetZoom(((sheetOffsets[sheetSelIdx] || {}).z || 1) * 1.18));
+  sheetZoomToggleBtn.addEventListener('click', () => {
+    sheetZoomOpen = !sheetZoomOpen;
+    syncSheetZoomPanel();
+  });
   // 사진 맞춤은 항상 '칸에 꽉 채우기'로 시작한다 (예전에 '사진 전체 보이기'로 저장된 값이 남아 있어도 무시)
   localStorage.removeItem('mb_sheet_fit');
   sheetFitSel.value = 'cover';
