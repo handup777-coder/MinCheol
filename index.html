@@ -100,13 +100,7 @@
   }
   @media (min-width: 880px) {
     main {
-      grid-template-columns: 430px 1fr;
-      align-items: start;
       padding: 18px 20px calc(28px + env(safe-area-inset-bottom));
-    }
-    .preview-col {
-      position: sticky;
-      top: 70px;
     }
   }
 
@@ -118,10 +112,27 @@
   }
   /* 썸네일이 많아져도 360px 등 좁은 화면에서 페이지가 가로로 밀리지 않게(썸네일 줄 자체만 가로 스크롤) */
   #boardTab {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
     min-width: 0;
     max-width: 100%;
   }
+  @media (min-width: 880px) {
+    #boardTab {
+      grid-template-columns: 430px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .preview-col {
+      position: sticky;
+      top: 70px;
+    }
+  }
 
+  #sheetTab {
+    grid-column: 1 / -1;
+  }
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -274,6 +285,7 @@
     width: 100%;
     margin: 0;
     padding: 0;
+    grid-column: 1 / -1;
   }
   .top-tabs button {
     width: 100%;
