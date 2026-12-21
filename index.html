@@ -1259,6 +1259,7 @@
           <button type="button" class="btn-sm" id="clearSheetPhotosBtn" style="display:none;" aria-label="사진 대지 비우기">🗑 비우기</button>
           <input type="file" id="sheetFileInput" accept="image/*" multiple hidden>
         </div>
+        <div id="sheetImportNote" style="font-size:11.5px; line-height:1.5; color:var(--text-muted); margin:-2px 0 8px; word-break:keep-all; overflow-wrap:anywhere;">💡 보드판에서 가져온 사진은 확대해도 보드판 표가 잘리지 않아요. (폴더·갤러리에서 고른 완성 JPG는 표도 함께 확대됩니다)</div>
         <div id="sheetThumbStrip" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:8px; min-width:0; max-width:100%;"></div>
         <textarea id="sheetTitleInput" rows="2" placeholder="맨 위 제목 (Enter로 줄바꿈 · 예: 12월 20일 현장 점검 사진)" style="display:block; width:100%; box-sizing:border-box; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px; line-height:1.45; margin-bottom:8px; resize:vertical; min-height:46px;"></textarea>
         <div id="recentTitleChips" aria-label="최근 쓴 제목"></div>
@@ -1618,9 +1619,56 @@
     return { get, set, remove };
   })();
 
+  // 사진 대지로 가져온 보드판 사진의 보드판 정보(표 내용·주석·위치·크기)를 검증해 정리한다
+  function normalizeBoardMeta(m) {
+    if (!m || typeof m !== 'object') return null;
+    const rows = Array.isArray(m.rows) ? m.rows.map(r => ({
+      label: r && r.label !== undefined ? String(r.label) : '',
+      value: r && r.value !== undefined ? String(r.value) : ''
+    })) : [];
+    const annotations = Array.isArray(m.annotations)
+      ? m.annotations.filter(a => a && typeof a === 'object').map(a => ({ ...a }))
+      : [];
+    const pos = ['tl', 'tr', 'bl', 'br'].includes(m.pos) ? m.pos : opts.pos;
+    let bs = Number(m.boardScale);
+    if (!isFinite(bs) || bs <= 0) bs = opts.size / 100;
+    if (bs > 1) bs = bs / 100; // 0~1 배율로 통일
+    bs = Math.max(0.1, Math.min(1, bs));
+    return {
+      rows,
+      annotations,
+      pos,
+      boardScale: bs,
+      bold: m.bold === 'normal' ? 'normal' : 'bold',
+      align: m.align === 'center' ? 'center' : 'left',
+      opacity: (m.opacity !== undefined && isFinite(Number(m.opacity))) ? Number(m.opacity) : opts.opacity,
+      border: (m.border !== undefined && isFinite(Number(m.border))) ? Number(m.border) : opts.border
+    };
+  }
+  // 지금 보드판 사진의 표·주석·보드판 설정을 사진 대지용으로 복사해 둔다
+  function captureBoardMeta(photo) {
+    return {
+      rows: getRowsForPhoto(photo).map(r => ({ label: r.label, value: r.value })),
+      annotations: (photo.annotations || []).map(a => ({ ...a })),
+      pos: opts.pos,
+      boardScale: opts.size / 100,
+      bold: opts.bold,
+      align: opts.align,
+      opacity: opts.opacity,
+      border: opts.border
+    };
+  }
+
   function buildDraftSnapshot() {
     const sheetPhotoData = sheetPhotos
-      .map(p => ({ name: p.name || '', dataUrl: p.dataUrl || (p.url && p.url.startsWith('data:') ? p.url : '') }))
+      .map(p => {
+        const item = { name: p.name || '', dataUrl: p.dataUrl || (p.url && p.url.startsWith('data:') ? p.url : '') };
+        if (p.boardMeta) {
+          const bm = normalizeBoardMeta(p.boardMeta);
+          if (bm) item.boardMeta = bm;
+        }
+        return item;
+      })
       .filter(p => p.dataUrl);
     return {
       v: 1,
@@ -1793,7 +1841,10 @@
         if (!item || !item.dataUrl) continue;
         const img = await loadImageFromSrc(item.dataUrl);
         if (!img) continue;
-        restoredSheet.push({ img, url: item.dataUrl, name: item.name || '', dataUrl: item.dataUrl });
+        const sp = { img, url: item.dataUrl, name: item.name || '', dataUrl: item.dataUrl };
+        const bm = normalizeBoardMeta(item.boardMeta);
+        if (bm) sp.boardMeta = bm;
+        restoredSheet.push(sp);
       }
       if (restoredSheet.length) {
         sheetPhotos.forEach(p => {
@@ -1817,6 +1868,11 @@
       draftSuspended = false;
       pendingDraft = null;
     }
+  }
+
+  // 사진에 적용할 보드 내용 행: 사진별 내용이 있으면 그것, 없으면 공통 내용
+  function getRowsForPhoto(photo) {
+    return (photo && photo.rows) ? photo.rows : sharedRows;
   }
 
   function getActiveRows() {
@@ -1938,28 +1994,12 @@
     return lines.length ? lines : [''];
   }
 
-  function drawStampedCanvas(canvas, photo, isPreview = false, maxDim = 0) {
-    const img = photo.img;
-    const srcW = img.naturalWidth || img.width;
-    const srcH = img.naturalHeight || img.height;
-    // maxDim > 0 이면 미리보기용으로 긴 변을 maxDim 이하로 줄여 빠르게 그린다 (0이면 원본 해상도)
-    let w = srcW;
-    let h = srcH;
-    if (maxDim > 0 && Math.max(srcW, srcH) > maxDim) {
-      const ratio = maxDim / Math.max(srcW, srcH);
-      w = Math.max(1, Math.round(srcW * ratio));
-      h = Math.max(1, Math.round(srcH * ratio));
-    }
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0, w, h);
-
-    // Draw per-photo annotations (circles & typed text)
-    const anns = photo.annotations || [];
-    const allAnns = activeStroke && photos[activeIdx] === photo ? [...anns, activeStroke] : anns;
+  // 사진 위 주석(동그라미·글자)을 w×h 좌표계(비율 좌표)에 그린다. 보드판 미리보기·사진 대지·엑셀 저장이 함께 쓴다.
+  function drawAnnotationsOnCtx(ctx, anns, w, h, ui = null) {
     const strokePx = Math.max(3, Math.round(Math.min(w, h) * 0.006));
-    allAnns.forEach((a, idx) => {
+    const list = Array.isArray(anns) ? anns : [];
+    list.forEach((a, idx) => {
+      const selected = !!(ui && ui.preview && ui.highlight && idx === ui.selectedAnnIdx);
       ctx.save();
       ctx.strokeStyle = a.color || '#ef4444';
       ctx.lineWidth = strokePx;
@@ -1973,7 +2013,7 @@
         ctx.beginPath();
         ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
         ctx.stroke();
-        if (isPreview && idx === selectedAnnIdx && photos[activeIdx] === photo) {
+        if (selected) {
           ctx.setLineDash([8, 6]);
           ctx.strokeStyle = '#2563eb';
           ctx.lineWidth = Math.max(2, Math.round(strokePx * 0.6));
@@ -1992,7 +2032,7 @@
         ctx.strokeText(a.text, tx, ty);
         ctx.fillStyle = a.color || '#ef4444';
         ctx.fillText(a.text, tx, ty);
-        if (isPreview && idx === selectedAnnIdx && photos[activeIdx] === photo) {
+        if (selected) {
           const tw = ctx.measureText(a.text).width;
           const th = fs * 1.25;
           ctx.setLineDash([8, 6]);
@@ -2003,19 +2043,32 @@
       }
       ctx.restore();
     });
+  }
 
-    const rows = photo.rows || sharedRows;
-    if (!rows.length) return;
+  // 보드판 표(위치·담당·내용·일자)를 영역 box({x,y,w,h})의 모서리(pos)에 그린다.
+  // 보드판 탭에서는 영역=사진 전체, 사진 대지에서는 영역=사진 칸(고정)이 된다.
+  function drawBoardTableOnCtx(ctx, rows, box, st) {
+    if (!rows || !rows.length) return;
+    const bw = box.w, bh = box.h;
+    const pos = (st && ['tl', 'tr', 'bl', 'br'].includes(st.pos)) ? st.pos : opts.pos;
+    let scale = (st && st.boardScale !== undefined) ? Number(st.boardScale) : (opts.size / 100);
+    if (!isFinite(scale) || scale <= 0) scale = opts.size / 100;
+    if (scale > 1) scale = scale / 100; // 0~1 배율로 통일
+    scale = Math.max(0.1, Math.min(1, scale));
+    const bold = (st && st.bold) ? st.bold : opts.bold;
+    const align = (st && st.align) ? st.align : opts.align;
+    const opacity = (st && st.opacity !== undefined && isFinite(Number(st.opacity))) ? Number(st.opacity) : opts.opacity;
+    const border = (st && st.border !== undefined && isFinite(Number(st.border))) ? Number(st.border) : opts.border;
 
-    const margin = Math.max(12, Math.round(Math.min(w, h) * 0.025));
-    const maxBoardH = Math.max(1, h - margin * 2);
-    const boardW = Math.round(w * (opts.size / 100));
+    const margin = Math.max(12, Math.round(Math.min(bw, bh) * 0.025));
+    const maxBoardH = Math.max(1, bh - margin * 2);
+    const boardW = Math.round(bw * scale);
     const labelColW = Math.round(boardW * 0.23);
     const valColW = boardW - labelColW;
-    const fontWeight = opts.bold === 'bold' ? '700' : '500';
+    const fontWeight = bold === 'bold' ? '700' : '500';
     const baseFont = Math.max(13, Math.round(boardW * 0.036));
 
-    // 보드판이 사진 높이를 넘치면 글꼴·여백을 비례 축소해 항상 사진 안에 들어오게 한다
+    // 보드판이 영역 높이를 넘치면 글꼴·여백을 비례 축소해 항상 영역 안에 들어오게 한다
     let fontSize = baseFont;
     let lineH = 0;
     let padX = 0;
@@ -2023,9 +2076,9 @@
     let fontStr = '';
     let rowLayouts = [];
     let boardH = 0;
-    let scale = 1;
+    let shrink = 1;
     for (let attempt = 0; attempt < 20; attempt++) {
-      fontSize = baseFont * scale;
+      fontSize = baseFont * shrink;
       lineH = fontSize * 1.42;
       padX = fontSize * 0.65;
       padY = fontSize * 0.42;
@@ -2038,22 +2091,22 @@
       });
       boardH = rowLayouts.reduce((s, r) => s + r.rowH, 0);
       if (boardH <= maxBoardH) break;
-      scale = Math.max(0.005, scale * (maxBoardH / boardH) * 0.97);
+      shrink = Math.max(0.005, shrink * (maxBoardH / boardH) * 0.97);
     }
 
-    let bx = margin;
-    let by = margin;
-    if (opts.pos === 'tr') { bx = w - boardW - margin; by = margin; }
-    else if (opts.pos === 'bl') { bx = margin; by = Math.max(margin, h - boardH - margin); }
-    else if (opts.pos === 'br') { bx = w - boardW - margin; by = Math.max(margin, h - boardH - margin); }
+    let bx = box.x + margin;
+    let by = box.y + margin;
+    if (pos === 'tr') { bx = box.x + bw - boardW - margin; by = box.y + margin; }
+    else if (pos === 'bl') { bx = box.x + margin; by = box.y + Math.max(margin, bh - boardH - margin); }
+    else if (pos === 'br') { bx = box.x + bw - boardW - margin; by = box.y + Math.max(margin, bh - boardH - margin); }
 
     ctx.save();
     // Background
-    ctx.fillStyle = `rgba(255, 255, 255, ${opts.opacity})`;
+    ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
     ctx.fillRect(bx, by, boardW, boardH);
 
     // Borders
-    const lw = Math.max(1, Math.round(w * 0.0012 * opts.border));
+    const lw = Math.max(1, Math.round(bw * 0.0012 * border));
     ctx.strokeStyle = 'rgba(30, 35, 45, 0.85)';
     ctx.lineWidth = lw;
     ctx.strokeRect(bx, by, boardW, boardH);
@@ -2082,10 +2135,10 @@
       ctx.fillText(rl.label, bx + labelColW / 2, curY + rl.rowH / 2, labelColW - 8);
 
       // Value
-      ctx.textAlign = opts.align === 'center' ? 'center' : 'left';
+      ctx.textAlign = align === 'center' ? 'center' : 'left';
       const totalTextH = rl.lines.length * lineH;
       const startY = curY + (rl.rowH - totalTextH) / 2 + lineH / 2;
-      const textX = opts.align === 'center' ? (bx + labelColW + valColW / 2) : (bx + labelColW + padX);
+      const textX = align === 'center' ? (bx + labelColW + valColW / 2) : (bx + labelColW + padX);
       rl.lines.forEach((line, li) => {
         ctx.fillText(line, textX, startY + li * lineH);
       });
@@ -2094,6 +2147,35 @@
     });
 
     ctx.restore();
+  }
+
+  function drawStampedCanvas(canvas, photo, isPreview = false, maxDim = 0) {
+    const img = photo.img;
+    const srcW = img.naturalWidth || img.width;
+    const srcH = img.naturalHeight || img.height;
+    // maxDim > 0 이면 미리보기용으로 긴 변을 maxDim 이하로 줄여 빠르게 그린다 (0이면 원본 해상도)
+    let w = srcW;
+    let h = srcH;
+    if (maxDim > 0 && Math.max(srcW, srcH) > maxDim) {
+      const ratio = maxDim / Math.max(srcW, srcH);
+      w = Math.max(1, Math.round(srcW * ratio));
+      h = Math.max(1, Math.round(srcH * ratio));
+    }
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+
+    // Draw per-photo annotations (circles & typed text)
+    const anns = photo.annotations || [];
+    const allAnns = activeStroke && photos[activeIdx] === photo ? [...anns, activeStroke] : anns;
+    drawAnnotationsOnCtx(ctx, allAnns, w, h, { preview: isPreview, highlight: photos[activeIdx] === photo, selectedAnnIdx });
+
+    const rows = getRowsForPhoto(photo);
+    if (!rows.length) return;
+    drawBoardTableOnCtx(ctx, rows, { x: 0, y: 0, w, h }, {
+      pos: opts.pos, boardScale: opts.size / 100, bold: opts.bold, align: opts.align, opacity: opts.opacity, border: opts.border
+    });
   }
 
   function renderPreview() {
@@ -2454,7 +2536,7 @@
   }
 
   function outName(photo, idx = 0, total = 1, ext = 'jpg') {
-    const rows = photo.rows || sharedRows;
+    const rows = getRowsForPhoto(photo);
     const findVal = (keys) => {
       const r = rows.find(item => keys.some(k => item.label.replace(/\s+/g, '').includes(k)));
       return r ? r.value.trim() : '';
@@ -3137,10 +3219,16 @@
         const x = margin + col * (cellW + gap);
         const y = rowTops[row];
         const ch = rowHeights[row];
+        const bm = normalizeBoardMeta(p.boardMeta);
+        // 1단계(사진 + 주석): 원본 사진 위에 주석(동그라미·글자)을 먼저 그려, 확대·이동해도 사진과 함께 움직이게 한다
         const off = document.createElement('canvas');
-        off.width = p.img.naturalWidth;
-        off.height = p.img.naturalHeight;
-        off.getContext('2d').drawImage(p.img, 0, 0);
+        const offW = p.img.naturalWidth || p.img.width;
+        const offH = p.img.naturalHeight || p.img.height;
+        off.width = offW;
+        off.height = offH;
+        const octx = off.getContext('2d');
+        octx.drawImage(p.img, 0, 0, offW, offH);
+        if (bm && bm.annotations.length) drawAnnotationsOnCtx(octx, bm.annotations, offW, offH);
         const o = sheetOffsets[start + i] || { x: 0.5, y: 0.5, z: 1 };
         const baseScale = sheetFitSel.value === 'cover'
           ? Math.max(cellW / off.width, ch / off.height)
@@ -3159,6 +3247,8 @@
         ctx.strokeStyle = '#9ca3af';
         ctx.lineWidth = 3;
         ctx.strokeRect(x, y, cellW, ch);
+        // 2단계(보드판 표 고정): 사진 확대·이동과 상관없이 칸 영역 모서리(설정 위치)에 보드판 표를 덧그린다
+        if (bm && bm.rows.length) drawBoardTableOnCtx(ctx, bm.rows, { x, y, w: cellW, h: ch }, bm);
       });
       // 사진별 한 줄 설명: 설명이 있는 행의 사진 칸 아래, 1줄 가운데 정렬(자동 축소 후 말줄임)
       if (rowHasCaption.some(Boolean)) {
@@ -3330,20 +3420,25 @@
     });
   }
   pickSheetPhotosBtn.addEventListener('click', () => sheetFileInput.click());
-  // 보드판 탭의 photos를 drawStampedCanvas()로 렌더링한 완성본(보드판 포함)으로 사진 대지에 수동으로 가져온다
+  // 보드판 탭의 photos를 사진 대지에 수동으로 가져온다.
+  // 표까지 합친 JPG 대신 원본 사진 + boardMeta(표 내용·주석·위치·크기)로 분리해 담아,
+  // 사진 대지에서 확대·이동해도 주석은 사진과 함께, 보드판 표는 칸 모서리에 고정되게 그린다
   importBoardPhotosBtn.addEventListener('click', async () => {
     await takeOverPendingDraft();
     if (!photos.length) { showToast('보드판에 사진이 없어요'); return; }
     const added = [];
     for (const p of photos.slice()) {
-      const off = document.createElement('canvas');
-      drawStampedCanvas(off, p);
-      let dataUrl = '';
-      try { dataUrl = off.toDataURL('image/jpeg', 0.92); } catch (e) { dataUrl = ''; }
-      if (!dataUrl) continue;
-      const img = await loadImageFromSrc(dataUrl);
-      if (!img) continue;
-      added.push({ img, url: dataUrl, name: p.name || '', dataUrl });
+      const src = (p.img && p.img.src) ? p.img.src : '';
+      if (!src) continue;
+      const img = p.img;
+      if (!img || !(img.naturalWidth || img.width)) continue;
+      added.push({
+        img,
+        url: src,
+        name: p.name || '',
+        dataUrl: src.startsWith('data:') ? src : '',
+        boardMeta: captureBoardMeta(p)
+      });
     }
     if (!added.length) { showToast('보드판 사진을 가져오지 못했어요'); return; }
     sheetPhotos.push(...added);
@@ -3843,8 +3938,14 @@
       const row = Math.floor((idx - pageStart) / g.cols);
       const cellHpx = g.cellH - (rowHasCaptionFor(pageStart, row) ? g.captionH : 0);
       const cellPxH = Math.round(760 * cellHpx / g.cellW);
+      const bm = normalizeBoardMeta(p.boardMeta);
+      // 미리보기와 같은 2단계: 원본+주석을 확대·이동해 칸에 자르고, 보드판 표는 칸 모서리에 고정해 덧그린다
       const off = document.createElement('canvas');
-      off.width = p.img.naturalWidth; off.height = p.img.naturalHeight; off.getContext('2d').drawImage(p.img, 0, 0);
+      const offW = p.img.naturalWidth || p.img.width, offH = p.img.naturalHeight || p.img.height;
+      off.width = offW; off.height = offH;
+      const octx = off.getContext('2d');
+      octx.drawImage(p.img, 0, 0, offW, offH);
+      if (bm && bm.annotations.length) drawAnnotationsOnCtx(octx, bm.annotations, offW, offH);
       const c = document.createElement('canvas');
       c.width = cellPxW; c.height = cellPxH;
       const ctx = c.getContext('2d');
@@ -3855,7 +3956,11 @@
         : Math.min(cellPxW / off.width, cellPxH / off.height);
       const scale = baseScale * (o.z || 1);
       const dw = off.width * scale, dh = off.height * scale;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, cellPxW, cellPxH); ctx.clip();
       ctx.drawImage(off, (cellPxW - dw) * o.x, (cellPxH - dh) * o.y, dw, dh);
+      ctx.restore();
+      if (bm && bm.rows.length) drawBoardTableOnCtx(ctx, bm.rows, { x: 0, y: 0, w: cellPxW, h: cellPxH }, bm);
       return canvasJpegBytes(c);
     });
     // 배치: 제목 1행 + 사진 행들 (페이지마다 반복)
