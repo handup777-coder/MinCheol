@@ -200,6 +200,13 @@
     margin: 0;
     accent-color: var(--accent);
   }
+  /* 데스크톱(마우스·정밀 포인터)에서는 폰 카메라 버튼·원본 저장 체크박스 숨김 — 터치 기기에서는 그대로 표시 */
+  @media (hover: hover) and (pointer: fine) {
+    #takePhotoBtn,
+    #saveRawCamLabel {
+      display: none !important;
+    }
+  }
   /* 임시저장 복구 배너 */
   #draftRestoreBanner {
     display: none;
