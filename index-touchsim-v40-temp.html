@@ -1,0 +1,3892 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>민철보드</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e3a5f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="민철보드">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+  :root {
+    --bg: #f3f5f8;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #dce2ea;
+    --text: #182230;
+    --text-muted: #5c6b7f;
+    --accent: #1e3a5f;
+    --accent-2: #2563eb;
+    --kakao: #fee500;
+    --kakao-text: #191919;
+    --danger: #dc2626;
+    --success: #16a34a;
+    --banner-bg: #e8f0ff;
+    --radius: 12px;
+    --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f141b;
+      --surface: #18202c;
+      --surface-2: #1f2937;
+      --border: #2d3a4b;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-2: #60a5fa;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+      --banner-bg: #182a45;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow-x: clip;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header {
+    background: #1e3a5f;
+    color: #fff;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: -0.02em;
+  }
+  .brand-badge {
+    background: rgba(255,255,255,0.16);
+    border: 1px solid rgba(255,255,255,0.28);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .header-sub {
+    font-size: 12px;
+    color: rgba(255,255,255,0.78);
+  }
+
+  main {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 14px 14px calc(24px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  @media (min-width: 880px) {
+    main {
+      padding: 18px 20px calc(28px + env(safe-area-inset-bottom));
+    }
+  }
+
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  /* 썸네일이 많아져도 360px 등 좁은 화면에서 페이지가 가로로 밀리지 않게(썸네일 줄 자체만 가로 스크롤) */
+  #boardTab {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+  @media (min-width: 880px) {
+    #boardTab {
+      grid-template-columns: 430px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .preview-col {
+      position: sticky;
+      top: 70px;
+    }
+  }
+
+  #sheetTab {
+    grid-column: 1 / -1;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0 0 10px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--text);
+  }
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: #1e3a5f;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    margin-right: 6px;
+  }
+
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 16px 12px;
+    text-align: center;
+    background: var(--surface-2);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .dropzone.dragover {
+    border-color: var(--accent-2);
+    background: rgba(37, 99, 235, 0.08);
+  }
+  .dropzone p {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .save-raw-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+  }
+  .save-raw-opt input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  /* 데스크톱(마우스·정밀 포인터)에서는 폰 카메라 버튼·원본 저장 체크박스·카톡 공유 버튼 숨김 — 터치 기기에서는 그대로 표시 */
+  @media (min-width: 99999px) /* touch-sim: 데스크톱에서 coarse 포인터를 흉내내 규칙을 비활성 */ {
+    #takePhotoBtn,
+    #saveRawCamLabel,
+    #shareKakaoBtn,
+    #shareAllKakaoBtn,
+    #sheetShareRow {
+      display: none !important;
+    }
+  }
+  /* 임시저장 복구 배너 */
+  #draftRestoreBanner {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    grid-column: 1 / -1;
+    position: sticky;
+    top: 60px;
+    z-index: 30;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1.5px solid var(--accent-2);
+    border-radius: 12px;
+    background: var(--banner-bg);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.16);
+  }
+  #draftRestoreBanner.show {
+    display: flex;
+  }
+  .draft-banner-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+  }
+  .draft-banner-text {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.45;
+    color: var(--text);
+  }
+  .draft-banner-close {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    font-size: 18px;
+    line-height: 1.2;
+    border-radius: 8px;
+  }
+  .draft-banner-actions {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+  }
+  .draft-banner-actions button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 9px 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  button, .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 9px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: opacity 0.15s, transform 0.08s;
+  }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .top-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    grid-column: 1 / -1;
+  }
+  .top-tabs button {
+    width: 100%;
+    padding: 12px 8px;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: #1e3a5f;
+    color: #fff;
+    border-color: #1e3a5f;
+  }
+  .btn-kakao {
+    background: var(--kakao);
+    color: var(--kakao-text);
+    border-color: #e5ce00;
+    font-weight: 700;
+  }
+  .btn-accent {
+    background: #2563eb;
+    color: #fff;
+    border-color: #2563eb;
+  }
+  .btn-danger-ghost {
+    color: var(--danger);
+    background: transparent;
+    border-color: transparent;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+  .btn-sm {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .thumb-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 10px 2px 4px;
+    min-width: 0;
+  }
+  .thumb-item {
+    position: relative;
+    flex: 0 0 68px;
+    height: 68px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid transparent;
+    cursor: pointer;
+    background: var(--surface-2);
+  }
+  .thumb-item.active {
+    border-color: var(--accent-2);
+  }
+  .thumb-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .thumb-del {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.68);
+    color: #fff;
+    border: none;
+    font-size: 11px;
+    line-height: 1;
+    padding: 0;
+  }
+  .thumb-idx {
+    position: absolute;
+    bottom: 2px;
+    left: 2px;
+    background: rgba(0,0,0,0.65);
+    color: #fff;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  .mode-switch {
+    display: flex;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 3px;
+    margin-bottom: 10px;
+  }
+  .mode-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 6px 8px;
+    font-size: 12px;
+    border-radius: 6px;
+    color: var(--text-muted);
+  }
+  .mode-btn.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  .rows-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .board-row {
+    display: grid;
+    grid-template-columns: 78px 1fr 28px;
+    gap: 6px;
+    align-items: start;
+  }
+  .board-row input, .board-row textarea {
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+  }
+  .board-row input.label-inp {
+    text-align: center;
+    font-weight: 600;
+  }
+  .board-row textarea {
+    resize: vertical;
+    min-height: 35px;
+    line-height: 1.35;
+  }
+  .row-del {
+    padding: 6px 0;
+    height: 34px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 16px;
+  }
+  .row-del:hover { color: var(--danger); }
+
+  .pos-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .pos-opt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 4px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-2);
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .pos-opt.active {
+    border-color: var(--accent-2);
+    background: rgba(37, 99, 235, 0.08);
+    color: var(--text);
+    font-weight: 700;
+  }
+  .pos-box {
+    width: 36px;
+    height: 24px;
+    border: 1.5px solid var(--text-muted);
+    position: relative;
+    border-radius: 2px;
+  }
+  .pos-opt.active .pos-box { border-color: var(--accent-2); }
+  .pos-mini {
+    position: absolute;
+    width: 14px;
+    height: 9px;
+    border: 1.5px solid #dc2626;
+    background: rgba(220, 38, 38, 0.14);
+  }
+  .pos-tl .pos-mini { top: 1px; left: 1px; }
+  .pos-tr .pos-mini { top: 1px; right: 1px; }
+  .pos-bl .pos-mini { bottom: 1px; left: 1px; }
+  .pos-br .pos-mini { bottom: 1px; right: 1px; }
+
+  .opt-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  .opt-row label {
+    color: var(--text-muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .opt-row input[type="range"] {
+    flex: 1;
+    accent-color: #1e3a5f;
+  }
+  .seg-group {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .seg-btn {
+    border: none;
+    border-radius: 0;
+    padding: 5px 10px;
+    font-size: 12px;
+    background: var(--surface-2);
+    color: var(--text-muted);
+  }
+  .seg-btn.active {
+    background: #1e3a5f;
+    color: #fff;
+  }
+
+  .preview-wrap {
+    background: #111827;
+    border-radius: 10px;
+    min-height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+  .preview-wrap canvas {
+    max-width: 100%;
+    max-height: 62vh;
+    width: auto;
+    height: auto;
+    display: block;
+  }
+  .empty-preview {
+    color: #9ca3af;
+    font-size: 13px;
+    text-align: center;
+    padding: 36px 16px;
+    line-height: 1.6;
+  }
+  .preview-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    gap: 8px;
+  }
+  .draw-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+  }
+  .draw-tools {
+    display: flex;
+    gap: 4px;
+  }
+  .draw-btn {
+    padding: 5px 8px;
+    font-size: 12px;
+    border-radius: 7px;
+  }
+  .draw-btn.active {
+    background: #1e3a5f;
+    color: #fff;
+    border-color: #1e3a5f;
+  }
+  .color-dots {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .color-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    padding: 0;
+    border: 2px solid var(--border);
+  }
+  .color-dot.active {
+    border-color: #111827;
+    box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #2563eb;
+  }
+  .action-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .action-grid .full {
+    grid-column: 1 / -1;
+  }
+
+  /* 카메라 직접 촬영 모달 */
+  #camModal {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: #000;
+    display: none;
+    flex-direction: column;
+    overscroll-behavior: contain;
+  }
+  #camModal.open { display: flex; }
+  #camVideo {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    height: auto;
+    max-height: 100%;
+    object-fit: contain;
+    background: #000;
+    display: block;
+  }
+  .cam-hint {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 88vw;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.5);
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  .cam-bar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
+    background: rgba(0, 0, 0, 0.94);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  #camCloseBtn {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.32);
+    color: #fff;
+    padding: 12px 22px;
+    font-size: 14px;
+    border-radius: 999px;
+  }
+  #camShootBtn {
+    background: #fff;
+    border-color: #fff;
+    color: #111827;
+    padding: 15px 38px;
+    font-size: 17px;
+    font-weight: 800;
+    border-radius: 999px;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(17, 24, 39, 0.92);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 90;
+    white-space: nowrap;
+    max-width: 92vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* 📋 사진 대지 상단 컨트롤 3단 정리 */
+  .sheet-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sheet-ctrl-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sheet-ctrl-grid3 {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.95fr) minmax(0, 0.8fr);
+    gap: 6px;
+    align-items: end;
+  }
+  .sheet-ctrl-grid3 select {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .sheet-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .sheet-field label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sheet-controls select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .sheet-fit-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sheet-fit-row label {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .sheet-fit-row select {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* 저장 행·공유 행 공통 2칸(왼쪽 select flex 1 + 오른쪽 버튼 flex 1.2) — 위아래 세로 정렬 */
+  .sheet-ctrl-save,
+  .sheet-ctrl-share {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sheet-ctrl-save select,
+  .sheet-ctrl-share select {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sheet-ctrl-save button,
+  .sheet-ctrl-share button {
+    flex: 1.2 1 0;
+    min-width: 0;
+    padding: 10px 4px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  @media (max-width: 380px) {
+    .sheet-ctrl-grid3 {
+      grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.95fr) minmax(0, 0.8fr);
+      gap: 4px;
+    }
+    .sheet-controls select {
+      padding: 8px 4px;
+      font-size: 12px;
+    }
+    .sheet-fit-row {
+      gap: 6px;
+    }
+    .sheet-fit-row label {
+      font-size: 12px;
+    }
+    .sheet-ctrl-save,
+    .sheet-ctrl-share {
+      gap: 4px;
+    }
+    .sheet-ctrl-save button,
+    .sheet-ctrl-share button {
+      padding: 9px 2px;
+      font-size: 12px;
+    }
+  }
+  /* 미리보기 영역(페이지 네비+캔버스)은 상단 고정 헤더(약 52px)에 가리지 않게 64px 여유를 두고 스크롤한다 */
+  #sheetPreviewWrap {
+    min-width: 0;
+    max-width: 100%;
+    scroll-margin-top: 64px;
+  }
+  /* 저장·공유 행은 편집 패널(#sheetZoomBar) 아래에 온다 */
+  #sheetSaveRow {
+    margin-top: 10px;
+  }
+  #sheetShareRow {
+    margin-top: 8px;
+  }
+  /* 사진 대지 확대 슬라이더·썸네일 줄이 좁은 화면에서 넘치지 않게 */
+  #sheetZoomBar {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  #sheetZoomBar * {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  .sheet-zb-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sheet-zb-label {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  #sheetZoomRange {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sheet-zb-btn {
+    flex: 0 0 auto;
+    font-size: 17px;
+    padding: 5px 10px;
+    min-width: 40px;
+    min-height: 38px;
+  }
+  #sheetZoomVal {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 600;
+    min-width: 40px;
+    text-align: right;
+  }
+  .sheet-zb-move-btn {
+    flex: 1 1 0;
+    padding: 7px 4px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .sheet-zb-move-btn:disabled {
+    opacity: .4;
+  }
+  /* 확대·축소 줄은 접기/펼치기 없이 항상 기본 노출 */
+  #sheetZoomPanel {
+    display: flex;
+  }
+  #sheetZoomPanel .sheet-zb-btn {
+    min-width: 42px;
+    min-height: 38px;
+  }
+  /* 설명 입력 독: 미니 바 + 입력칸 + 빠른 라벨(작업 전/중/후) 묶음 */
+  #sheetCaptionDock {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* 자판이 올라오면 visualViewport 하단 바로 위에 고정 */
+  #sheetCaptionDock.dock-fixed {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(calc(100vw - 16px), 740px);
+    max-width: none;
+    bottom: 0;
+    z-index: 70;
+    padding: 6px 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 6px 22px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(15, 23, 42, 0.04);
+  }
+  #sheetCaptionDock.dock-fixed .sheet-caption-thumb {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+  }
+  #sheetCaptionDock.dock-fixed .sheet-caption-tag {
+    padding: 6px 2px;
+  }
+  /* 설명 입력 바로 위: 현재 선택 사진 미니 바 (썸네일·순번·이전/다음) */
+  #sheetCaptionPhotoBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sheet-caption-thumb {
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    display: block;
+  }
+  .sheet-caption-pos {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sheet-caption-nav-btn {
+    flex: 0 0 auto;
+    padding: 7px 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .sheet-caption-nav-btn:disabled {
+    opacity: .4;
+  }
+  /* 320px 초소형 화면에서 설명 칸 위 미니 바의 사진 번호("1 / 6번")가 말줄임되지 않게 */
+  @media (max-width: 380px) {
+    #sheetCaptionPhotoBar {
+      gap: 5px;
+    }
+    .sheet-caption-pos {
+      font-size: 12px;
+    }
+    .sheet-caption-nav-btn {
+      padding: 7px 6px;
+      font-size: 12px;
+    }
+  }
+  .sheet-zb-order-label {
+    flex: 0 0 auto;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  #sheetCaptionInput {
+    flex: 1 1 0;
+    width: 100%;
+    max-width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+  }
+  .sheet-caption-tag {
+    flex: 1 1 0;
+    padding: 8px 2px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .sheet-caption-tag.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+  #sheetThumbStrip {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #recentTitleChips {
+    display: none;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: -2px 0 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .recent-title-chip {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>📋 민철보드</span>
+    <span class="brand-badge">현장 사진 보드판</span>
+  </div>
+  <div class="header-sub" id="photoCountHeader">사진 0장</div>
+</header>
+
+<main>
+  <div id="draftRestoreBanner" role="status" aria-live="polite" aria-hidden="true">
+    <div class="draft-banner-head">
+      <span class="draft-banner-text" id="draftRestoreText">이전 작업이 남아 있어요</span>
+      <button type="button" class="draft-banner-close" id="draftBannerCloseBtn" aria-label="닫기" title="닫기">×</button>
+    </div>
+    <div class="draft-banner-actions">
+      <button type="button" class="btn-primary" id="draftResumeBtn">이어서 하기</button>
+      <button type="button" id="draftResetBtn">새로 시작</button>
+    </div>
+  </div>
+  <div class="top-tabs" role="tablist" aria-label="화면 선택">
+    <button type="button" id="tabBoardBtn" class="btn-primary" role="tab" aria-selected="true">📋 보드판</button>
+    <button type="button" id="tabSheetBtn" role="tab" aria-selected="false">📋 사진 대지</button>
+  </div>
+  <div id="boardTab">
+  <div class="col">
+    <!-- 1. 사진 불러오기 -->
+    <section class="card">
+      <h2 class="card-title">
+        <span><span class="step-num">1</span>사진 불러오기</span>
+        <button type="button" class="btn-danger-ghost" id="clearPhotosBtn" style="display:none;">전체 비우기</button>
+      </h2>
+      <div class="dropzone" id="dropzone">
+        <div class="btn-row" style="justify-content:center;">
+          <button type="button" class="btn-primary btn-sm" id="pickFilesBtn">🖼 사진 여러 장 선택</button>
+          <button type="button" class="btn-accent btn-sm" id="takePhotoBtn">📷 사진 바로 찍기</button>
+        </div>
+        <label class="save-raw-opt" id="saveRawCamLabel"><input type="checkbox" id="saveRawCamChk" checked> 찍은 원본도 폰에 저장</label>
+        <p>여기를 누르거나 사진을 끌어다 놓으세요</p>
+        <input type="file" id="fileInput" accept="image/*" multiple hidden>
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+      </div>
+      <div class="thumb-strip" id="thumbStrip" style="display:none;"></div>
+    </section>
+
+    <!-- 2. 보드판 내용 작성 -->
+    <section class="card">
+      <h2 class="card-title">
+        <span><span class="step-num">2</span>보드판 내용 작성</span>
+        <span style="display:flex; gap:6px;">
+          <button type="button" class="btn-sm" id="resetRowsBtn" title="기본 항목으로 초기화">초기화</button>
+          <button type="button" class="btn-sm" id="addRowBtn">+ 항목 추가</button>
+        </span>
+      </h2>
+      <div class="mode-switch">
+        <button type="button" class="mode-btn active" data-mode="shared" id="modeShared">전체 사진 공통 적용</button>
+        <button type="button" class="mode-btn" data-mode="per-photo" id="modePerPhoto">선택한 사진만 따로</button>
+      </div>
+      <div class="rows-list" id="rowsList"></div>
+    </section>
+
+    <!-- 3. 보드판 위치 및 옵션 -->
+    <section class="card">
+      <h2 class="card-title">
+        <span><span class="step-num">3</span>보드판 위치 및 크기</span>
+      </h2>
+      <div class="pos-grid" id="posGrid">
+        <button type="button" class="pos-opt" data-pos="tl"><div class="pos-box pos-tl"><div class="pos-mini"></div></div>좌상</button>
+        <button type="button" class="pos-opt" data-pos="tr"><div class="pos-box pos-tr"><div class="pos-mini"></div></div>우상</button>
+        <button type="button" class="pos-opt" data-pos="bl"><div class="pos-box pos-bl"><div class="pos-mini"></div></div>좌하</button>
+        <button type="button" class="pos-opt active" data-pos="br"><div class="pos-box pos-br"><div class="pos-mini"></div></div>우하</button>
+      </div>
+
+      <div class="opt-row">
+        <label for="sizeRange">보드판 크기 (<span id="sizeVal">45</span>%)</label>
+        <input type="range" id="sizeRange" min="25" max="75" value="45">
+      </div>
+
+      <div class="opt-row">
+        <label>글자 굵기</label>
+        <div class="seg-group" data-opt="bold">
+          <button type="button" class="seg-btn" data-val="normal">보통</button>
+          <button type="button" class="seg-btn active" data-val="bold">굵게 (식별용)</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 4. 미리보기 & 카카오톡 보내기 -->
+  <div class="col preview-col">
+    <section class="card">
+      <h2 class="card-title">
+        <span><span class="step-num">4</span>미리보기 및 카톡 보내기</span>
+        <span id="currentFileName" style="font-size:12px; font-weight:500; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px;"></span>
+      </h2>
+      <div class="draw-bar" id="drawBar" style="display:none;">
+        <div class="draw-tools">
+          <button type="button" class="draw-btn active" data-tool="view">👆 보기</button>
+          <button type="button" class="draw-btn" data-tool="circle">⭕ 동그라미</button>
+          <button type="button" class="draw-btn" data-tool="text">🔤 글자 넣기</button>
+        </div>
+        <div class="color-dots" id="colorDots">
+          <button type="button" class="color-dot active" data-color="#ef4444" style="background:#ef4444;" title="빨강"></button>
+          <button type="button" class="color-dot" data-color="#eab308" style="background:#eab308;" title="노랑"></button>
+          <button type="button" class="color-dot" data-color="#22c55e" style="background:#22c55e;" title="초록"></button>
+          <button type="button" class="color-dot" data-color="#3b82f6" style="background:#3b82f6;" title="파랑"></button>
+          <button type="button" class="color-dot" data-color="#ffffff" style="background:#ffffff;" title="흰색"></button>
+        </div>
+        <div class="draw-tools">
+          <button type="button" class="draw-btn" id="delSelBtn" style="display:none; color:var(--danger);">선택 삭제</button>
+          <button type="button" class="draw-btn" id="undoDrawBtn" title="되돌리기">↩</button>
+          <button type="button" class="draw-btn" id="clearDrawBtn" title="표시 전체 지우기">🗑</button>
+        </div>
+      </div>
+      <div id="textToolBar" style="display:none; gap:6px; align-items:center; margin-bottom:8px; flex-wrap:wrap;">
+        <input type="text" id="stampTextInput" placeholder="넣을 글자 입력 후 사진 위를 누르세요" style="flex:1; min-width:160px; padding:7px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2); color:var(--text); font-family:inherit; font-size:13px;">
+        <div class="seg-group" id="textSizeGroup">
+          <button type="button" class="seg-btn" data-tsize="0.032">작게</button>
+          <button type="button" class="seg-btn active" data-tsize="0.048">보통</button>
+          <button type="button" class="seg-btn" data-tsize="0.070">크게</button>
+        </div>
+      </div>
+      <div class="preview-wrap" id="previewWrap">
+        <div class="empty-preview" id="emptyPreview">
+          사진을 올리면 여기에 보드판이 합쳐진<br>미리보기가 바로 표시돼요.
+        </div>
+        <canvas id="previewCanvas" style="display:none;"></canvas>
+      </div>
+
+      <div class="preview-nav" id="previewNav" style="display:none;">
+        <button type="button" class="btn-sm" id="prevPhotoBtn">◀ 이전</button>
+        <span id="photoIndexLabel" style="font-size:13px; font-weight:600;">1 / 1</span>
+        <button type="button" class="btn-sm" id="nextPhotoBtn">다음 ▶</button>
+      </div>
+
+      <div class="action-grid">
+        <button type="button" class="btn-kakao" id="shareKakaoBtn" disabled>💬 현재 사진 카톡 공유</button>
+        <button type="button" class="btn-kakao" id="shareAllKakaoBtn" disabled>💬 전체 사진 카톡 공유</button>
+        <button type="button" class="btn-accent full" id="copyImgBtn" disabled>📋 이미지 복사 (PC 카톡 Ctrl+V 붙여넣기)</button>
+        <button type="button" class="btn-primary" id="saveOneBtn" disabled>💾 현재 사진 저장</button>
+        <button type="button" id="saveAllBtn" disabled>📦 전체 사진 저장</button>
+      </div>
+
+      <div style="margin-top:12px;">
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">보드 내용 요약 (길게 눌러 복사)</div>
+        <pre id="textSummaryBox" style="margin:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2); font-family:inherit; font-size:12px; line-height:1.45; white-space:pre-wrap; user-select:text; -webkit-user-select:text;"></pre>
+      </div>
+    </section>
+  </div>
+  </div>
+  <div id="sheetTab" style="display:none; width:100%; min-width:0; max-width:760px; margin:0 auto;">
+    <section class="card">
+      <div style="margin-top:14px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2);">
+        <div style="font-size:13px; font-weight:700; margin-bottom:8px;">📋 사진 대지</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+          <button type="button" class="btn-accent btn-sm" id="pickSheetPhotosBtn">🖼 갤러리에서 사진 고르기</button>
+          <button type="button" class="btn-sm" id="importBoardPhotosBtn">📋 보드판 사진 가져오기</button>
+          <span id="sheetPhotoCount" style="font-size:13px; font-weight:600;">선택한 사진 0장</span>
+          <button type="button" class="btn-sm" id="clearSheetPhotosBtn" style="display:none;" aria-label="사진 대지 비우기">🗑 비우기</button>
+          <input type="file" id="sheetFileInput" accept="image/*" multiple hidden>
+        </div>
+        <div id="sheetThumbStrip" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:8px; min-width:0; max-width:100%;"></div>
+        <textarea id="sheetTitleInput" rows="2" placeholder="맨 위 제목 (Enter로 줄바꿈 · 예: 12월 20일 현장 점검 사진)" style="display:block; width:100%; box-sizing:border-box; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-family:inherit; font-size:14px; line-height:1.45; margin-bottom:8px; resize:vertical; min-height:46px;"></textarea>
+        <div id="recentTitleChips" aria-label="최근 쓴 제목"></div>
+        <!-- 1단: 설정 (분할·용지·방향 + 사진 맞춤) -->
+        <div class="sheet-controls">
+          <div class="sheet-ctrl-settings">
+            <div class="sheet-ctrl-grid3">
+              <div class="sheet-field">
+                <label for="sheetLayoutSel">분할</label>
+                <select id="sheetLayoutSel">
+                  <option value="1">1장 (한 장에 1개)</option>
+                  <option value="2">2분할</option>
+                  <option value="4" selected>4분할 (2×2)</option>
+                  <option value="6">6분할 (2×3)</option>
+                  <option value="9">9분할 (3×3)</option>
+                </select>
+              </div>
+              <div class="sheet-field">
+                <label for="sheetPaperSel">용지</label>
+                <select id="sheetPaperSel">
+                  <option value="A4" selected>A4</option>
+                  <option value="A3">A3</option>
+                  <option value="B4">B4</option>
+                  <option value="Letter">레터</option>
+                </select>
+              </div>
+              <div class="sheet-field">
+                <label for="sheetOrientSel">세로/가로</label>
+                <select id="sheetOrientSel">
+                  <option value="portrait" selected>세로</option>
+                  <option value="landscape">가로</option>
+                </select>
+              </div>
+            </div>
+            <div class="sheet-fit-row">
+              <label for="sheetFitSel">사진 맞춤</label>
+              <select id="sheetFitSel">
+                <option value="cover" selected>칸에 꽉 채우기 (일부 잘림)</option>
+                <option value="contain">사진 전체 보이기 (빈 공간 생김)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div id="sheetPreviewWrap">
+          <div id="sheetPageNav" style="display:none; gap:8px; align-items:center; justify-content:center; margin-top:12px;">
+            <button type="button" class="btn-sm" id="sheetPrevPageBtn">◀ 이전 장</button>
+            <span id="sheetPageLabel" style="font-size:13px; font-weight:600;">1 / 1</span>
+            <button type="button" class="btn-sm" id="sheetNextPageBtn">다음 장 ▶</button>
+          </div>
+          <canvas id="sheetPreviewCanvas" style="display:none; width:auto; max-width:100%; max-height:40vh; margin:8px auto 0; border:1px solid var(--border); border-radius:8px; background:#fff;"></canvas>
+          <div id="sheetEmptyNote" style="display:block; margin-top:10px; padding:20px 12px; border:1px dashed var(--border); border-radius:10px; text-align:center; font-size:13px; color:var(--text-muted); line-height:1.55; box-sizing:border-box; max-width:100%;">갤러리에서 고른 사진으로 대지를 만들어요. (저장한 보드 사진도 갤러리에서 불러올 수 있어요)</div>
+        </div>
+        <div id="sheetZoomBar" style="display:none; flex-direction:column; gap:4px; align-items:stretch; margin-top:10px; width:100%; min-width:0; max-width:100%; box-sizing:border-box;">
+          <div id="sheetCaptionDock">
+            <div class="sheet-zb-row" id="sheetCaptionPhotoBar">
+              <img id="sheetCaptionThumb" class="sheet-caption-thumb" alt="선택한 사진 썸네일">
+              <span id="sheetCaptionPos" class="sheet-caption-pos">- / -</span>
+              <button type="button" class="btn-sm sheet-caption-nav-btn" id="sheetPrevPhotoBtn" title="이전 사진 (설명 입력 유지)" aria-label="이전 사진">◀ 이전</button>
+              <button type="button" class="btn-sm sheet-caption-nav-btn" id="sheetNextPhotoBtn" title="다음 사진 (설명 입력 유지)" aria-label="다음 사진">다음 ▶</button>
+            </div>
+            <div class="sheet-zb-row">
+              <input type="text" id="sheetCaptionInput" placeholder="사진 설명 한 줄 입력" maxlength="40" enterkeyhint="next">
+            </div>
+            <div class="sheet-zb-row sheet-zb-quick">
+              <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 전">작업 전</button>
+              <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 중">작업 중</button>
+              <button type="button" class="btn-sm sheet-caption-tag" data-tag="작업 후">작업 후</button>
+            </div>
+          </div>
+          <div class="sheet-zb-row sheet-zb-order-row">
+            <span class="sheet-zb-label sheet-zb-order-label">순서</span>
+            <button type="button" class="btn-sm sheet-zb-move-btn" id="sheetMovePrevBtn" title="사진 순서 앞으로" aria-label="사진 순서 앞으로">◀ 앞</button>
+            <button type="button" class="btn-sm sheet-zb-move-btn" id="sheetMoveNextBtn" title="사진 순서 뒤로" aria-label="사진 순서 뒤로">뒤 ▶</button>
+          </div>
+          <div class="sheet-zb-row" id="sheetZoomPanel">
+            <span id="sheetSelLabel" class="sheet-zb-label">사진 선택</span>
+            <button type="button" class="btn-sm sheet-zb-btn" id="sheetZoomOutBtn" aria-label="축소">−</button>
+            <input type="range" id="sheetZoomRange" min="20" max="400" value="100">
+            <button type="button" class="btn-sm sheet-zb-btn" id="sheetZoomInBtn" aria-label="확대">+</button>
+            <span id="sheetZoomVal">100%</span>
+          </div>
+        </div>
+        <!-- 저장하기 행 -->
+        <div class="sheet-ctrl-save" id="sheetSaveRow">
+          <select id="saveFormatSel" aria-label="저장 형식">
+            <option value="pdf" selected>PDF로 저장</option>
+            <option value="img">사진으로 저장</option>
+            <option value="xlsx">엑셀로 저장</option>
+          </select>
+          <button type="button" class="btn-primary" id="saveSheetBtn" disabled>💾 저장하기</button>
+        </div>
+        <!-- 공유하기 행 -->
+        <div class="sheet-ctrl-share" id="sheetShareRow">
+          <select id="shareFormatSel" aria-label="공유 형식">
+            <option value="pdf" selected>PDF로 공유</option>
+            <option value="img">사진으로 공유</option>
+            <option value="xlsx">엑셀로 공유</option>
+          </select>
+          <button type="button" class="btn-kakao" id="shareSheetBtn" disabled>📤 공유하기</button>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">갤러리에서 고른 사진으로 대지를 만들어요. 사진이 분할 수보다 많으면 다음 장으로 이어져요. 미리보기에서 사진을 끌면 위치, 두 손가락으로 벌리면 확대·축소, 두 번 톡 누르면 원래대로 돌아가요.</div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- 카메라 직접 촬영 -->
+<div id="camModal" aria-hidden="true">
+  <div class="cam-hint">촬영하면 자동으로 목록에 추가됩니다</div>
+  <video id="camVideo" autoplay playsinline muted></video>
+  <div class="cam-bar">
+    <button type="button" id="camCloseBtn">닫기</button>
+    <button type="button" id="camShootBtn">📸 촬영</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  const todayStr = () => {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}.${m}.${day}`;
+  };
+
+  const DEFAULT_ROWS = () => [
+    { label: '위치', value: '' },
+    { label: '담당', value: localStorage.getItem('mb_default_dept') || '설비' },
+    { label: '내용', value: '' },
+    { label: '일자', value: todayStr() }
+  ];
+
+  function loadSavedRows() {
+    try {
+      const raw = localStorage.getItem('mb_shared_rows');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // 어제 저장된 '일자'/'날짜' 값이 남지 않도록 불러올 때 오늘 날짜로 갱신한다
+          const today = todayStr();
+          return parsed.map(r => {
+            if (r && typeof r.label === 'string' && /일자|날짜/.test(r.label.replace(/\s+/g, ''))) {
+              return { ...r, value: today };
+            }
+            return r;
+          });
+        }
+      }
+    } catch (e) {}
+    return DEFAULT_ROWS();
+  }
+
+  function saveSharedRows() {
+    try {
+      localStorage.setItem('mb_shared_rows', JSON.stringify(sharedRows));
+    } catch (e) {}
+  }
+
+  let photos = []; // { id, name, img, rows: null | [...], annotations: [] }
+  let activeIdx = -1;
+  let editMode = localStorage.getItem('mb_edit_mode') || 'shared'; // 'shared' | 'per-photo'
+  let sharedRows = loadSavedRows();
+  let drawTool = 'view'; // 'view' | 'circle' | 'text'
+  let drawColor = localStorage.getItem('mb_draw_color') || '#ef4444';
+  let textSizeRatio = Number(localStorage.getItem('mb_text_size') || 0.048);
+  let activeStroke = null;
+  let selectedAnnIdx = -1;
+  let draggingAnn = null;
+  let swipeStart = null;
+
+  const opts = {
+    pos: localStorage.getItem('mb_pos') || 'br',
+    size: Number(localStorage.getItem('mb_size') || 45),
+    bold: localStorage.getItem('mb_bold') || 'bold',
+    align: 'left',
+    opacity: 0.90,
+    border: 1
+  };
+
+  // Elements
+  const fileInput = document.getElementById('fileInput');
+  const cameraInput = document.getElementById('cameraInput');
+  const pickFilesBtn = document.getElementById('pickFilesBtn');
+  const takePhotoBtn = document.getElementById('takePhotoBtn');
+  const dropzone = document.getElementById('dropzone');
+  const thumbStrip = document.getElementById('thumbStrip');
+  const clearPhotosBtn = document.getElementById('clearPhotosBtn');
+  const photoCountHeader = document.getElementById('photoCountHeader');
+  const rowsList = document.getElementById('rowsList');
+  const addRowBtn = document.getElementById('addRowBtn');
+  const resetRowsBtn = document.getElementById('resetRowsBtn');
+  const modeShared = document.getElementById('modeShared');
+  const modePerPhoto = document.getElementById('modePerPhoto');
+  const sizeRange = document.getElementById('sizeRange');
+  const sizeVal = document.getElementById('sizeVal');
+  const previewCanvas = document.getElementById('previewCanvas');
+  const drawBar = document.getElementById('drawBar');
+  const textToolBar = document.getElementById('textToolBar');
+  const stampTextInput = document.getElementById('stampTextInput');
+  const delSelBtn = document.getElementById('delSelBtn');
+  const undoDrawBtn = document.getElementById('undoDrawBtn');
+  const clearDrawBtn = document.getElementById('clearDrawBtn');
+  const emptyPreview = document.getElementById('emptyPreview');
+  const previewNav = document.getElementById('previewNav');
+  const prevPhotoBtn = document.getElementById('prevPhotoBtn');
+  const nextPhotoBtn = document.getElementById('nextPhotoBtn');
+  const photoIndexLabel = document.getElementById('photoIndexLabel');
+  const currentFileName = document.getElementById('currentFileName');
+  const shareKakaoBtn = document.getElementById('shareKakaoBtn');
+  const shareAllKakaoBtn = document.getElementById('shareAllKakaoBtn');
+  const copyImgBtn = document.getElementById('copyImgBtn');
+  const textSummaryBox = document.getElementById('textSummaryBox');
+  const saveOneBtn = document.getElementById('saveOneBtn');
+  const saveAllBtn = document.getElementById('saveAllBtn');
+  const sheetTitleInput = document.getElementById('sheetTitleInput');
+  const sheetLayoutSel = document.getElementById('sheetLayoutSel');
+  const saveSheetBtn = document.getElementById('saveSheetBtn');
+  const saveFormatSel = document.getElementById('saveFormatSel');
+  const pickSheetPhotosBtn = document.getElementById('pickSheetPhotosBtn');
+  const sheetFileInput = document.getElementById('sheetFileInput');
+  const importBoardPhotosBtn = document.getElementById('importBoardPhotosBtn');
+  const sheetPhotoCount = document.getElementById('sheetPhotoCount');
+  const clearSheetPhotosBtn = document.getElementById('clearSheetPhotosBtn');
+  const sheetThumbStrip = document.getElementById('sheetThumbStrip');
+  const sheetFitSel = document.getElementById('sheetFitSel');
+  const sheetPaperSel = document.getElementById('sheetPaperSel');
+  const sheetOrientSel = document.getElementById('sheetOrientSel');
+  const shareSheetBtn = document.getElementById('shareSheetBtn');
+  const shareFormatSel = document.getElementById('shareFormatSel');
+  const sheetPreviewCanvas = document.getElementById('sheetPreviewCanvas');
+  const sheetEmptyNote = document.getElementById('sheetEmptyNote');
+  const sheetPageNav = document.getElementById('sheetPageNav');
+  const sheetPrevPageBtn = document.getElementById('sheetPrevPageBtn');
+  const sheetNextPageBtn = document.getElementById('sheetNextPageBtn');
+  const sheetPageLabel = document.getElementById('sheetPageLabel');
+  let sheetPage = 0;
+  let sheetSelIdx = -1;
+  const sheetZoomBar = document.getElementById('sheetZoomBar');
+  const sheetZoomRange = document.getElementById('sheetZoomRange');
+  const sheetZoomVal = document.getElementById('sheetZoomVal');
+  const sheetSelLabel = document.getElementById('sheetSelLabel');
+  const sheetZoomOutBtn = document.getElementById('sheetZoomOutBtn');
+  const sheetZoomInBtn = document.getElementById('sheetZoomInBtn');
+  const sheetZoomPanel = document.getElementById('sheetZoomPanel');
+  const sheetCaptionDock = document.getElementById('sheetCaptionDock');
+  const sheetMovePrevBtn = document.getElementById('sheetMovePrevBtn');
+  const sheetMoveNextBtn = document.getElementById('sheetMoveNextBtn');
+  const sheetCaptionThumb = document.getElementById('sheetCaptionThumb');
+  const sheetCaptionPos = document.getElementById('sheetCaptionPos');
+  const sheetPrevPhotoBtn = document.getElementById('sheetPrevPhotoBtn');
+  const sheetNextPhotoBtn = document.getElementById('sheetNextPhotoBtn');
+  const sheetCaptionInput = document.getElementById('sheetCaptionInput');
+  const sheetCaptionTagBtns = Array.from(document.querySelectorAll('.sheet-caption-tag'));
+  const recentTitleChips = document.getElementById('recentTitleChips');
+  const tabBoardBtn = document.getElementById('tabBoardBtn');
+  const tabSheetBtn = document.getElementById('tabSheetBtn');
+  const boardTab = document.getElementById('boardTab');
+  const sheetTab = document.getElementById('sheetTab');
+  let sheetPhotos = []; // 갤러리에서 고른 원본 사진 { img, url }
+  let sheetOffsets = {}; // 잘리는 위치 조절 { 사진번호: {x:0~1, y:0~1} }
+  let sheetCaptions = {}; // 사진별 한 줄 설명 { 사진번호: '...' }
+  let lastSheetGeom = null;
+  const toastEl = document.getElementById('toast');
+  const camModal = document.getElementById('camModal');
+  const camVideo = document.getElementById('camVideo');
+  const camCloseBtn = document.getElementById('camCloseBtn');
+  const camShootBtn = document.getElementById('camShootBtn');
+  const saveRawCamChk = document.getElementById('saveRawCamChk');
+  const saveRawCamLabel = document.getElementById('saveRawCamLabel');
+  const draftRestoreBanner = document.getElementById('draftRestoreBanner');
+  const draftRestoreText = document.getElementById('draftRestoreText');
+  const draftResumeBtn = document.getElementById('draftResumeBtn');
+  const draftResetBtn = document.getElementById('draftResetBtn');
+  const draftBannerCloseBtn = document.getElementById('draftBannerCloseBtn');
+  let camStream = null;
+
+  // 촬영 원본도 폰에 저장 체크박스: 기본 ON, localStorage('mb_save_raw_cam')에 기억('0'만 OFF)
+  try { saveRawCamChk.checked = localStorage.getItem('mb_save_raw_cam') !== '0'; } catch (e) { saveRawCamChk.checked = true; }
+  saveRawCamChk.addEventListener('change', () => {
+    try { localStorage.setItem('mb_save_raw_cam', saveRawCamChk.checked ? '1' : '0'); } catch (e) {}
+  });
+  // 드롭존 안 체크박스를 눌렀을 때 드롭존의 파일 선택창이 열리지 않게 한다
+  saveRawCamLabel.addEventListener('click', (e) => e.stopPropagation());
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+  }
+
+  // ===== IndexedDB 자동 임시저장 (작업 중 사진·보드 내용·사진 대지 상태) =====
+  // 용량 초과·시크릿 모드 등 IndexedDB를 쓸 수 없는 환경에서도 앱이 멈추지 않도록 모든 접근을 try/catch로 감싼다
+  const mbDraftDB = (() => {
+    const DB_NAME = 'mincheol_board_draft_v1';
+    const STORE = 'draft';
+    const KEY = 'state';
+    let dbPromise = null;
+    const open = () => {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        try {
+          if (!window.indexedDB) { reject(new Error('indexedDB unavailable')); return; }
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error || new Error('open failed'));
+          req.onblocked = () => reject(new Error('blocked'));
+        } catch (e) { reject(e); }
+      }).catch((e) => { dbPromise = null; throw e; });
+      return dbPromise;
+    };
+    const get = async () => {
+      try {
+        const db = await open();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, 'readonly');
+          const req = tx.objectStore(STORE).get(KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) { return null; }
+    };
+    const set = async (value) => {
+      try {
+        const db = await open();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).put(value, KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error('put failed'));
+          tx.onabort = () => reject(tx.error || new Error('put aborted'));
+        });
+        return true;
+      } catch (e) { return false; }
+    };
+    const remove = async () => {
+      try {
+        const db = await open();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).delete(KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error('delete failed'));
+          tx.onabort = () => reject(tx.error || new Error('delete aborted'));
+        });
+        return true;
+      } catch (e) { return false; }
+    };
+    return { get, set, remove };
+  })();
+
+  function buildDraftSnapshot() {
+    const sheetPhotoData = sheetPhotos
+      .map(p => ({ name: p.name || '', dataUrl: p.dataUrl || (p.url && p.url.startsWith('data:') ? p.url : '') }))
+      .filter(p => p.dataUrl);
+    return {
+      v: 1,
+      savedAt: Date.now(),
+      photos: photos.map(p => ({
+        id: p.id,
+        name: p.name,
+        dataUrl: (p.img && p.img.src) ? p.img.src : '',
+        rows: p.rows ? p.rows.map(r => ({ label: r.label, value: r.value })) : null,
+        annotations: (p.annotations || []).map(a => ({ ...a }))
+      })).filter(p => p.dataUrl),
+      activeIdx,
+      editMode,
+      sharedRows: sharedRows.map(r => ({ label: r.label, value: r.value })),
+      sheetOffsets: JSON.parse(JSON.stringify(sheetOffsets || {})),
+      sheetCaptions: JSON.parse(JSON.stringify(sheetCaptions || {})),
+      sheetPhotos: sheetPhotoData
+    };
+  }
+
+  let draftTimer = null;
+  let draftSuspended = false; // 복구가 끝나기 전에는 되덮어쓰지 않는다
+  let draftChain = Promise.resolve();
+  let pendingDraft = null; // 복구 배너에서 선택을 기다리는 임시저장 데이터
+
+  function queueDraftOp(fn) {
+    draftChain = draftChain.then(fn).catch(() => {});
+    return draftChain;
+  }
+
+  function scheduleDraftSave() {
+    if (draftSuspended) return;
+    try { clearTimeout(draftTimer); } catch (e) {}
+    draftTimer = setTimeout(() => {
+      draftTimer = null;
+      queueDraftOp(async () => {
+        if (draftSuspended) return;
+        let snap;
+        try { snap = buildDraftSnapshot(); } catch (e) { return; }
+        await mbDraftDB.set(snap);
+      });
+    }, 250);
+  }
+
+  function saveDraftNow() {
+    if (draftTimer) { try { clearTimeout(draftTimer); } catch (e) {} draftTimer = null; }
+    return queueDraftOp(async () => {
+      let snap;
+      try { snap = buildDraftSnapshot(); } catch (e) { return; }
+      await mbDraftDB.set(snap);
+    });
+  }
+
+  function clearDraftNow() {
+    if (draftTimer) { try { clearTimeout(draftTimer); } catch (e) {} draftTimer = null; }
+    return queueDraftOp(async () => { await mbDraftDB.remove(); });
+  }
+
+  function loadImageFromSrc(src) {
+    return new Promise((resolve) => {
+      if (!src) { resolve(null); return; }
+      try {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  function draftCounts(draft) {
+    const p = (draft && Array.isArray(draft.photos)) ? draft.photos.filter(x => x && x.dataUrl).length : 0;
+    const s = (draft && Array.isArray(draft.sheetPhotos)) ? draft.sheetPhotos.filter(x => x && x.dataUrl).length : 0;
+    return { photos: p, sheet: s, total: p + s };
+  }
+
+  function showDraftBanner(draft) {
+    pendingDraft = draft;
+    draftSuspended = true; // 사용자가 선택하기 전에는 기존 임시저장을 덮어쓰지 않는다
+    const c = draftCounts(draft);
+    draftRestoreText.textContent = (c.photos && c.sheet)
+      ? `이전 작업(보드판 ${c.photos}장 · 사진 대지 ${c.sheet}장)이 남아 있어요`
+      : `이전 작업(총 ${c.total}장)이 남아 있어요`;
+    draftRestoreBanner.classList.add('show');
+    draftRestoreBanner.setAttribute('aria-hidden', 'false');
+  }
+
+  function hideDraftBanner() {
+    draftRestoreBanner.classList.remove('show');
+    draftRestoreBanner.setAttribute('aria-hidden', 'true');
+  }
+
+  // 배너에서 선택하기 전에 새 사진을 먼저 추가하면: 배너만 닫고 이전 작업은 날리지 않고 먼저 복구한 뒤 새 사진을 이어 붙인다
+  async function takeOverPendingDraft() {
+    if (!pendingDraft) return;
+    const draft = pendingDraft;
+    pendingDraft = null;
+    hideDraftBanner();
+    await applyDraftData(draft);
+  }
+
+  async function resumePendingDraft() {
+    const draft = pendingDraft;
+    hideDraftBanner();
+    if (!draft) return;
+    pendingDraft = null;
+    await applyDraftData(draft);
+  }
+
+  draftResumeBtn.addEventListener('click', () => { resumePendingDraft(); });
+  draftBannerCloseBtn.addEventListener('click', () => { resumePendingDraft(); });
+  draftResetBtn.addEventListener('click', () => {
+    let ok = false;
+    try { ok = window.confirm('이전 작업 사진을 모두 지우고 새로 시작할까요?'); } catch (e) { ok = false; }
+    if (!ok) return; // 취소하면 배너를 그대로 유지
+    pendingDraft = null;
+    hideDraftBanner();
+    draftSuspended = false;
+    clearDraftNow();
+  });
+
+  // 앱 로드 시: 남아 있는 임시저장이 있으면 바로 복구하지 않고 복구 배너를 먼저 띄운다
+  async function restoreDraft() {
+    let draft = null;
+    try { draft = await mbDraftDB.get(); } catch (e) { draft = null; }
+    if (!draft || typeof draft !== 'object') return;
+    if (draftCounts(draft).total < 1) return;
+    showDraftBanner(draft);
+  }
+
+  async function applyDraftData(draft) {
+    if (!draft || typeof draft !== 'object') return;
+    draftSuspended = true;
+    try {
+      const savedPhotos = Array.isArray(draft.photos) ? draft.photos : [];
+      const restoredPhotos = [];
+      for (const item of savedPhotos) {
+        if (!item || !item.dataUrl) continue;
+        const img = await loadImageFromSrc(item.dataUrl);
+        if (!img) continue;
+        restoredPhotos.push({
+          id: (typeof item.id === 'number' && Number.isFinite(item.id)) ? item.id : Date.now() + Math.random(),
+          name: item.name || 'photo.jpg',
+          img,
+          rows: Array.isArray(item.rows) ? item.rows.map(r => ({ label: r && r.label !== undefined ? String(r.label) : '', value: r && r.value !== undefined ? String(r.value) : '' })) : null,
+          annotations: Array.isArray(item.annotations) ? item.annotations : []
+        });
+      }
+      if (restoredPhotos.length) {
+        photos = restoredPhotos;
+        const ai = Number(draft.activeIdx);
+        activeIdx = (Number.isFinite(ai) && ai >= 0 && ai < photos.length) ? Math.floor(ai) : 0;
+      }
+      if (draft.editMode === 'shared' || draft.editMode === 'per-photo') {
+        editMode = draft.editMode;
+        try { localStorage.setItem('mb_edit_mode', editMode); } catch (e) {}
+      }
+      if (Array.isArray(draft.sharedRows) && draft.sharedRows.length) {
+        sharedRows = draft.sharedRows.map(r => ({
+          label: r && r.label !== undefined ? String(r.label) : '',
+          value: r && r.value !== undefined ? String(r.value) : ''
+        }));
+        saveSharedRows();
+      }
+      if (draft.sheetOffsets && typeof draft.sheetOffsets === 'object') sheetOffsets = JSON.parse(JSON.stringify(draft.sheetOffsets));
+      if (draft.sheetCaptions && typeof draft.sheetCaptions === 'object') sheetCaptions = JSON.parse(JSON.stringify(draft.sheetCaptions));
+      const savedSheetPhotos = Array.isArray(draft.sheetPhotos) ? draft.sheetPhotos : [];
+      const restoredSheet = [];
+      for (const item of savedSheetPhotos) {
+        if (!item || !item.dataUrl) continue;
+        const img = await loadImageFromSrc(item.dataUrl);
+        if (!img) continue;
+        restoredSheet.push({ img, url: item.dataUrl, name: item.name || '', dataUrl: item.dataUrl });
+      }
+      if (restoredSheet.length) {
+        sheetPhotos.forEach(p => {
+          if (p.url && p.url.startsWith('blob:')) { try { URL.revokeObjectURL(p.url); } catch (e) {} }
+        });
+        sheetPhotos = restoredSheet;
+        if (sheetSelIdx < 0) sheetSelIdx = 0; // 복구 직후에도 첫 사진 편집 패널이 바로 열리게
+      }
+      syncOptUI();
+      renderThumbs();
+      renderRowsEditor();
+      renderPreview();
+      refreshSheetUI();
+      if (sheetTab.style.display !== 'none') refreshSheetPreview();
+      const rp = restoredPhotos.length, rs = restoredSheet.length;
+      if (rp && rs) showToast(`이전 작업을 불러왔어요 (보드판 ${rp}장 · 사진 대지 ${rs}장)`);
+      else if (rp || rs) showToast(`이전 작업 사진 ${rp || rs}장을 불러왔어요`);
+    } catch (e) {
+      // 복구에 실패해도 빈 화면으로 안전하게 이어 간다
+    } finally {
+      draftSuspended = false;
+      pendingDraft = null;
+    }
+  }
+
+  function getActiveRows() {
+    if (editMode === 'per-photo' && activeIdx >= 0 && photos[activeIdx]) {
+      if (!photos[activeIdx].rows) {
+        photos[activeIdx].rows = sharedRows.map(r => ({ ...r }));
+      }
+      return photos[activeIdx].rows;
+    }
+    return sharedRows;
+  }
+
+  function renderRowsEditor() {
+    const rows = getActiveRows();
+    rowsList.innerHTML = '';
+    rows.forEach((row, idx) => {
+      const div = document.createElement('div');
+      div.className = 'board-row';
+
+      const lblInp = document.createElement('input');
+      lblInp.type = 'text';
+      lblInp.className = 'label-inp';
+      lblInp.value = row.label;
+      lblInp.placeholder = '항목';
+      lblInp.addEventListener('input', () => {
+        row.label = lblInp.value;
+        if (editMode === 'shared') saveSharedRows();
+        scheduleDraftSave();
+        renderPreview();
+      });
+
+      const valInp = document.createElement('textarea');
+      valInp.rows = row.label === '내용' ? 2 : 1;
+      valInp.value = row.value;
+      if (row.label === '위치') valInp.placeholder = '예) B1층 127동 A76 기둥 옆';
+      else if (row.label === '내용') valInp.placeholder = '예) 난방환수(고) 100A 그루브조인트 불량';
+      else valInp.placeholder = '내용 입력';
+      valInp.addEventListener('input', () => {
+        row.value = valInp.value;
+        if (editMode === 'shared') {
+          saveSharedRows();
+          if (row.label === '담당') localStorage.setItem('mb_default_dept', row.value);
+        }
+        scheduleDraftSave();
+        renderPreview();
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'row-del';
+      delBtn.textContent = '×';
+      delBtn.title = '항목 삭제';
+      delBtn.addEventListener('click', () => {
+        if (rows.length <= 1) {
+          showToast('최소 1개 항목은 남아 있어야 해요');
+          return;
+        }
+        rows.splice(idx, 1);
+        if (editMode === 'shared') saveSharedRows();
+        scheduleDraftSave();
+        renderRowsEditor();
+        renderPreview();
+      });
+
+      div.appendChild(lblInp);
+      div.appendChild(valInp);
+      div.appendChild(delBtn);
+      rowsList.appendChild(div);
+    });
+  }
+
+  function syncOptUI() {
+    document.querySelectorAll('#posGrid .pos-opt').forEach(b => {
+      b.classList.toggle('active', b.dataset.pos === opts.pos);
+    });
+    sizeRange.value = opts.size;
+    sizeVal.textContent = opts.size;
+    document.querySelectorAll('.seg-group[data-opt]').forEach(g => {
+      const key = g.dataset.opt;
+      g.querySelectorAll('.seg-btn').forEach(b => {
+        b.classList.toggle('active', String(opts[key]) === b.dataset.val);
+      });
+    });
+    modeShared.classList.toggle('active', editMode === 'shared');
+    modePerPhoto.classList.toggle('active', editMode === 'per-photo');
+    document.querySelectorAll('#colorDots .color-dot').forEach(d => {
+      d.classList.toggle('active', d.dataset.color === drawColor);
+    });
+    document.querySelectorAll('#textSizeGroup .seg-btn').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.tsize) === textSizeRatio);
+    });
+    const savedStamp = localStorage.getItem('mb_stamp_text');
+    if (savedStamp !== null && stampTextInput.value === '') {
+      stampTextInput.value = savedStamp;
+    }
+    previewCanvas.style.touchAction = drawTool === 'circle' ? 'none' : 'pan-y';
+  }
+
+  function wrapLines(ctx, text, maxWidth) {
+    const paragraphs = String(text || '').split('\n');
+    const lines = [];
+    for (const para of paragraphs) {
+      if (para === '') {
+        lines.push('');
+        continue;
+      }
+      let line = '';
+      for (const ch of para) {
+        const test = line + ch;
+        if (ctx.measureText(test).width > maxWidth && line !== '') {
+          lines.push(line);
+          line = ch;
+        } else {
+          line = test;
+        }
+      }
+      if (line !== '') lines.push(line);
+    }
+    return lines.length ? lines : [''];
+  }
+
+  function drawStampedCanvas(canvas, photo, isPreview = false, maxDim = 0) {
+    const img = photo.img;
+    const srcW = img.naturalWidth || img.width;
+    const srcH = img.naturalHeight || img.height;
+    // maxDim > 0 이면 미리보기용으로 긴 변을 maxDim 이하로 줄여 빠르게 그린다 (0이면 원본 해상도)
+    let w = srcW;
+    let h = srcH;
+    if (maxDim > 0 && Math.max(srcW, srcH) > maxDim) {
+      const ratio = maxDim / Math.max(srcW, srcH);
+      w = Math.max(1, Math.round(srcW * ratio));
+      h = Math.max(1, Math.round(srcH * ratio));
+    }
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+
+    // Draw per-photo annotations (circles & typed text)
+    const anns = photo.annotations || [];
+    const allAnns = activeStroke && photos[activeIdx] === photo ? [...anns, activeStroke] : anns;
+    const strokePx = Math.max(3, Math.round(Math.min(w, h) * 0.006));
+    allAnns.forEach((a, idx) => {
+      ctx.save();
+      ctx.strokeStyle = a.color || '#ef4444';
+      ctx.lineWidth = strokePx;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (a.type === 'circle') {
+        const cx = ((a.x1 + a.x2) / 2) * w;
+        const cy = ((a.y1 + a.y2) / 2) * h;
+        const rx = Math.max(4, Math.abs(a.x2 - a.x1) * w / 2);
+        const ry = Math.max(4, Math.abs(a.y2 - a.y1) * h / 2);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        if (isPreview && idx === selectedAnnIdx && photos[activeIdx] === photo) {
+          ctx.setLineDash([8, 6]);
+          ctx.strokeStyle = '#2563eb';
+          ctx.lineWidth = Math.max(2, Math.round(strokePx * 0.6));
+          ctx.strokeRect(cx - rx - 6, cy - ry - 6, rx * 2 + 12, ry * 2 + 12);
+        }
+      } else if (a.type === 'text' && a.text) {
+        const fs = Math.max(16, Math.round(Math.min(w, h) * (a.size || 0.048)));
+        ctx.font = `700 ${fs}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const tx = a.x * w;
+        const ty = a.y * h;
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(3, Math.round(fs * 0.16));
+        ctx.strokeStyle = (a.color === '#ffffff') ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.92)';
+        ctx.strokeText(a.text, tx, ty);
+        ctx.fillStyle = a.color || '#ef4444';
+        ctx.fillText(a.text, tx, ty);
+        if (isPreview && idx === selectedAnnIdx && photos[activeIdx] === photo) {
+          const tw = ctx.measureText(a.text).width;
+          const th = fs * 1.25;
+          ctx.setLineDash([8, 6]);
+          ctx.strokeStyle = '#2563eb';
+          ctx.lineWidth = Math.max(2, Math.round(strokePx * 0.6));
+          ctx.strokeRect(tx - tw / 2 - 10, ty - th / 2 - 6, tw + 20, th + 12);
+        }
+      }
+      ctx.restore();
+    });
+
+    const rows = photo.rows || sharedRows;
+    if (!rows.length) return;
+
+    const margin = Math.max(12, Math.round(Math.min(w, h) * 0.025));
+    const maxBoardH = Math.max(1, h - margin * 2);
+    const boardW = Math.round(w * (opts.size / 100));
+    const labelColW = Math.round(boardW * 0.23);
+    const valColW = boardW - labelColW;
+    const fontWeight = opts.bold === 'bold' ? '700' : '500';
+    const baseFont = Math.max(13, Math.round(boardW * 0.036));
+
+    // 보드판이 사진 높이를 넘치면 글꼴·여백을 비례 축소해 항상 사진 안에 들어오게 한다
+    let fontSize = baseFont;
+    let lineH = 0;
+    let padX = 0;
+    let padY = 0;
+    let fontStr = '';
+    let rowLayouts = [];
+    let boardH = 0;
+    let scale = 1;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      fontSize = baseFont * scale;
+      lineH = fontSize * 1.42;
+      padX = fontSize * 0.65;
+      padY = fontSize * 0.42;
+      fontStr = `${fontWeight} ${fontSize}px Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
+      ctx.font = fontStr;
+      rowLayouts = rows.map(r => {
+        const lines = wrapLines(ctx, r.value, Math.max(1, valColW - padX * 2));
+        const rowH = Math.max(lineH + padY * 2, lines.length * lineH + padY * 2);
+        return { label: r.label, lines, rowH };
+      });
+      boardH = rowLayouts.reduce((s, r) => s + r.rowH, 0);
+      if (boardH <= maxBoardH) break;
+      scale = Math.max(0.005, scale * (maxBoardH / boardH) * 0.97);
+    }
+
+    let bx = margin;
+    let by = margin;
+    if (opts.pos === 'tr') { bx = w - boardW - margin; by = margin; }
+    else if (opts.pos === 'bl') { bx = margin; by = Math.max(margin, h - boardH - margin); }
+    else if (opts.pos === 'br') { bx = w - boardW - margin; by = Math.max(margin, h - boardH - margin); }
+
+    ctx.save();
+    // Background
+    ctx.fillStyle = `rgba(255, 255, 255, ${opts.opacity})`;
+    ctx.fillRect(bx, by, boardW, boardH);
+
+    // Borders
+    const lw = Math.max(1, Math.round(w * 0.0012 * opts.border));
+    ctx.strokeStyle = 'rgba(30, 35, 45, 0.85)';
+    ctx.lineWidth = lw;
+    ctx.strokeRect(bx, by, boardW, boardH);
+
+    // Vertical divider
+    ctx.beginPath();
+    ctx.moveTo(bx + labelColW, by);
+    ctx.lineTo(bx + labelColW, by + boardH);
+    ctx.stroke();
+
+    // Text & horizontal dividers
+    ctx.fillStyle = '#111827';
+    ctx.font = fontStr;
+    ctx.textBaseline = 'middle';
+
+    let curY = by;
+    rowLayouts.forEach((rl, i) => {
+      if (i > 0) {
+        ctx.beginPath();
+        ctx.moveTo(bx, curY);
+        ctx.lineTo(bx + boardW, curY);
+        ctx.stroke();
+      }
+      // Label centered
+      ctx.textAlign = 'center';
+      ctx.fillText(rl.label, bx + labelColW / 2, curY + rl.rowH / 2, labelColW - 8);
+
+      // Value
+      ctx.textAlign = opts.align === 'center' ? 'center' : 'left';
+      const totalTextH = rl.lines.length * lineH;
+      const startY = curY + (rl.rowH - totalTextH) / 2 + lineH / 2;
+      const textX = opts.align === 'center' ? (bx + labelColW + valColW / 2) : (bx + labelColW + padX);
+      rl.lines.forEach((line, li) => {
+        ctx.fillText(line, textX, startY + li * lineH);
+      });
+
+      curY += rl.rowH;
+    });
+
+    ctx.restore();
+  }
+
+  function renderPreview() {
+    const hasPhotos = photos.length > 0 && activeIdx >= 0;
+    emptyPreview.style.display = hasPhotos ? 'none' : 'block';
+    previewCanvas.style.display = hasPhotos ? 'block' : 'none';
+    drawBar.style.display = hasPhotos ? 'flex' : 'none';
+    previewNav.style.display = photos.length > 1 ? 'flex' : 'none';
+    clearPhotosBtn.style.display = photos.length > 0 ? 'inline-flex' : 'none';
+    photoCountHeader.textContent = `사진 ${photos.length}장`;
+
+    shareKakaoBtn.disabled = !hasPhotos;
+    shareAllKakaoBtn.disabled = !hasPhotos;
+    copyImgBtn.disabled = !hasPhotos;
+    saveOneBtn.disabled = !hasPhotos;
+    saveAllBtn.disabled = !hasPhotos;
+    saveSheetBtn.disabled = sheetPhotos.length === 0;
+    shareSheetBtn.disabled = sheetPhotos.length === 0;
+
+    const rows = getActiveRows();
+    textSummaryBox.textContent = rows.map(r => `[${r.label}] ${r.value}`).join('\n');
+
+    if (!hasPhotos) {
+      currentFileName.textContent = '';
+      return;
+    }
+
+    const p = photos[activeIdx];
+    currentFileName.textContent = p.name;
+    photoIndexLabel.textContent = `${activeIdx + 1} / ${photos.length}`;
+    delSelBtn.style.display = (selectedAnnIdx >= 0 && p.annotations[selectedAnnIdx]) ? 'inline-flex' : 'none';
+    drawStampedCanvas(previewCanvas, p, true, 1400);
+  }
+
+  function renderThumbs() {
+    thumbStrip.innerHTML = '';
+    thumbStrip.style.display = photos.length ? 'flex' : 'none';
+    photos.forEach((p, idx) => {
+      const item = document.createElement('div');
+      item.className = 'thumb-item' + (idx === activeIdx ? ' active' : '');
+      const img = document.createElement('img');
+      img.src = p.img.src;
+      const idxBadge = document.createElement('span');
+      idxBadge.className = 'thumb-idx';
+      idxBadge.textContent = idx + 1;
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'thumb-del';
+      del.textContent = '×';
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        // 사진 대지는 보드판과 독립(sheetPhotos 전용)이라 보드판 사진 삭제는 사진 대지에 영향을 주지 않는다
+        photos.splice(idx, 1);
+        if (photos.length === 0) activeIdx = -1;
+        else if (activeIdx >= photos.length) activeIdx = photos.length - 1;
+        scheduleDraftSave();
+        renderThumbs();
+        renderRowsEditor();
+        renderPreview();
+      });
+      item.addEventListener('click', () => {
+        activeIdx = idx;
+        scheduleDraftSave();
+        renderThumbs();
+        renderRowsEditor();
+        renderPreview();
+      });
+      item.appendChild(img);
+      item.appendChild(idxBadge);
+      item.appendChild(del);
+      thumbStrip.appendChild(item);
+    });
+  }
+
+  function handleFiles(fileList, selectLast = false) {
+    const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+    if (!files.length) return;
+    const results = new Array(files.length);
+    let finished = 0;
+    const finish = () => {
+      finished++;
+      if (finished !== files.length) return;
+      takeOverPendingDraft().then(() => {
+        // 로딩이 끝난 순서가 아니라 선택한 원래 순서대로 photos에 넣는다
+        results.forEach(item => { if (item) photos.push(item); });
+        if (activeIdx === -1) activeIdx = 0;
+        if (selectLast) activeIdx = photos.length - 1;
+        scheduleDraftSave();
+        renderThumbs();
+        renderRowsEditor();
+        renderPreview();
+        showToast(`사진 ${results.filter(Boolean).length}장을 불러왔어요`);
+      });
+    };
+    files.forEach((file, index) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          results[index] = {
+            id: Date.now() + Math.random(),
+            name: file.name,
+            img,
+            rows: null,
+            annotations: []
+          };
+          finish();
+        };
+        img.onerror = finish;
+        img.src = ev.target.result;
+      };
+      reader.onerror = finish;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // 카메라 직접 촬영 (getUserMedia)
+  function cameraSupported() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  }
+
+  function stopCamStream() {
+    if (camStream) {
+      camStream.getTracks().forEach(track => {
+        try { track.stop(); } catch (e) {}
+      });
+      camStream = null;
+    }
+    try { camVideo.pause(); } catch (e) {}
+    camVideo.srcObject = null;
+  }
+
+  function closeCamModal() {
+    stopCamStream();
+    camModal.classList.remove('open');
+    camModal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  }
+
+  function addCameraPhoto(dataUrl) {
+    const img = new Image();
+    img.onload = () => {
+      takeOverPendingDraft().then(() => {
+        photos.push({
+          id: Date.now() + Math.random(),
+          name: 'camera_' + Date.now() + '.jpg',
+          img,
+          rows: null,
+          annotations: []
+        });
+        activeIdx = photos.length - 1;
+        scheduleDraftSave();
+        renderThumbs();
+        renderRowsEditor();
+        renderPreview();
+      });
+    };
+    img.src = dataUrl;
+  }
+
+  async function openCamera() {
+    if (!cameraSupported()) {
+      cameraInput.click();
+      return;
+    }
+    camShootBtn.disabled = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        },
+        audio: false
+      });
+      camStream = stream;
+      camVideo.srcObject = stream;
+      camModal.classList.add('open');
+      camModal.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+      try { await camVideo.play(); } catch (e) {}
+      camShootBtn.disabled = false;
+    } catch (err) {
+      stopCamStream();
+      closeCamModal();
+      showToast('카메라 권한을 허용하거나 파일 선택을 이용해 주세요');
+      const name = err && err.name;
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError' ||
+          name === 'NotSupportedError' || name === 'OverconstrainedError' ||
+          name === 'TypeError') {
+        cameraInput.click();
+      }
+    }
+  }
+
+  camShootBtn.addEventListener('click', () => {
+    const vw = camVideo.videoWidth || 0;
+    const vh = camVideo.videoHeight || 0;
+    if (!camStream || !vw || !vh) {
+      showToast('카메라 화면이 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요');
+      return;
+    }
+    camShootBtn.disabled = true;
+    let dataUrl = '';
+    try {
+      const off = document.createElement('canvas');
+      off.width = vw;
+      off.height = vh;
+      const ctx = off.getContext('2d');
+      ctx.drawImage(camVideo, 0, 0, vw, vh);
+      dataUrl = off.toDataURL('image/jpeg', 0.94);
+    } catch (e) {
+      dataUrl = '';
+    }
+    closeCamModal();
+    if (dataUrl) {
+      // '찍은 원본도 폰에 저장'이 켜져 있을 때만 촬영 원본을 바로 다운로드 폴더·갤러리로 저장한다
+      const saveRaw = !!saveRawCamChk.checked;
+      if (saveRaw) { try { triggerDownloadUrl(dataUrl, originalPhotoFileName()); } catch (e) {} }
+      addCameraPhoto(dataUrl);
+      showToast(saveRaw ? '사진을 1장 촬영했어요 (원본 자동 저장)' : '사진을 1장 촬영했어요 (앱에만 추가)');
+    } else {
+      showToast('사진을 찍지 못했어요. 다시 시도해 주세요');
+    }
+  });
+
+  camCloseBtn.addEventListener('click', closeCamModal);
+  window.addEventListener('pagehide', () => {
+    if (camModal.classList.contains('open')) closeCamModal();
+  });
+
+  // Events
+  pickFilesBtn.addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
+  takePhotoBtn.addEventListener('click', (e) => { e.stopPropagation(); openCamera(); });
+  dropzone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    handleFiles(fileInput.files, false);
+    fileInput.value = '';
+  });
+  cameraInput.addEventListener('change', () => {
+    handleFiles(cameraInput.files, true);
+    cameraInput.value = '';
+  });
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('dragover');
+  });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    handleFiles(e.dataTransfer.files);
+  });
+
+  clearPhotosBtn.addEventListener('click', () => {
+    photos = [];
+    activeIdx = -1;
+    // 사진 대지는 갤러리에서 고른 사진(sheetPhotos)만 쓰므로 보드판 전체 비우기와 무관하게 그대로 둔다
+    if (sheetPhotos.length) saveDraftNow();
+    else clearDraftNow();
+    renderThumbs();
+    renderRowsEditor();
+    renderPreview();
+  });
+
+  addRowBtn.addEventListener('click', () => {
+    getActiveRows().push({ label: '비고', value: '' });
+    if (editMode === 'shared') saveSharedRows();
+    scheduleDraftSave();
+    renderRowsEditor();
+    renderPreview();
+  });
+
+  resetRowsBtn.addEventListener('click', () => {
+    const fresh = DEFAULT_ROWS();
+    if (editMode === 'per-photo' && activeIdx >= 0 && photos[activeIdx]) {
+      photos[activeIdx].rows = fresh;
+    } else {
+      sharedRows = fresh;
+      saveSharedRows();
+    }
+    scheduleDraftSave();
+    renderRowsEditor();
+    renderPreview();
+    showToast('기본 항목으로 초기화했어요');
+  });
+
+  modeShared.addEventListener('click', () => {
+    editMode = 'shared';
+    localStorage.setItem('mb_edit_mode', editMode);
+    modeShared.classList.add('active');
+    modePerPhoto.classList.remove('active');
+    scheduleDraftSave();
+    renderRowsEditor();
+    renderPreview();
+  });
+  modePerPhoto.addEventListener('click', () => {
+    editMode = 'per-photo';
+    localStorage.setItem('mb_edit_mode', editMode);
+    modePerPhoto.classList.add('active');
+    modeShared.classList.remove('active');
+    scheduleDraftSave();
+    renderRowsEditor();
+    renderPreview();
+  });
+
+  document.querySelectorAll('#posGrid .pos-opt').forEach(btn => {
+    btn.addEventListener('click', () => {
+      opts.pos = btn.dataset.pos;
+      localStorage.setItem('mb_pos', opts.pos);
+      syncOptUI();
+      renderPreview();
+    });
+  });
+
+  sizeRange.addEventListener('input', () => {
+    opts.size = Number(sizeRange.value);
+    sizeVal.textContent = opts.size;
+    localStorage.setItem('mb_size', String(opts.size));
+    renderPreview();
+  });
+
+  document.querySelectorAll('.seg-group').forEach(g => {
+    const key = g.dataset.opt;
+    g.querySelectorAll('.seg-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        opts[key] = (key === 'opacity' || key === 'border') ? Number(b.dataset.val) : b.dataset.val;
+        localStorage.setItem('mb_' + key, b.dataset.val);
+        syncOptUI();
+        renderPreview();
+      });
+    });
+  });
+
+  prevPhotoBtn.addEventListener('click', () => {
+    if (activeIdx > 0) {
+      activeIdx--;
+      scheduleDraftSave();
+      renderThumbs();
+      renderRowsEditor();
+      renderPreview();
+    }
+  });
+  nextPhotoBtn.addEventListener('click', () => {
+    if (activeIdx < photos.length - 1) {
+      activeIdx++;
+      scheduleDraftSave();
+      renderThumbs();
+      renderRowsEditor();
+      renderPreview();
+    }
+  });
+
+  function renderToDataUrl(photo, mime = 'image/jpeg', quality = 0.93) {
+    const off = document.createElement('canvas');
+    drawStampedCanvas(off, photo);
+    return off.toDataURL(mime, quality);
+  }
+
+  function outName(photo, idx = 0, total = 1, ext = 'jpg') {
+    const rows = photo.rows || sharedRows;
+    const findVal = (keys) => {
+      const r = rows.find(item => keys.some(k => item.label.replace(/\s+/g, '').includes(k)));
+      return r ? r.value.trim() : '';
+    };
+    const datePart = findVal(['일자', '날짜']);
+    const locPart = findVal(['위치', '장소']);
+    const parts = [datePart, locPart].filter(Boolean).map(s =>
+      s.replace(/[\\/:*?"<>|\r\n]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 40)
+    );
+    let base = parts.length ? parts.join('_') : '현장사진';
+    if (total > 1) base += `_${idx + 1}`;
+    return `${base}.${ext}`;
+  }
+
+  function triggerDownloadUrl(url, filename) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // 촬영 원본 파일명: 민철보드_원본_YYYYMMDD_HHMMSS.jpg
+  function originalPhotoFileName(d = new Date()) {
+    const p2 = n => String(n).padStart(2, '0');
+    return `민철보드_원본_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.jpg`;
+  }
+
+  // Drawing tools on previewCanvas
+  document.querySelectorAll('#drawBar .draw-btn[data-tool]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      drawTool = btn.dataset.tool;
+      document.querySelectorAll('#drawBar .draw-btn[data-tool]').forEach(b => {
+        b.classList.toggle('active', b === btn);
+      });
+      textToolBar.style.display = drawTool === 'text' ? 'flex' : 'none';
+      previewCanvas.style.touchAction = drawTool === 'circle' ? 'none' : 'pan-y';
+      previewCanvas.style.cursor = drawTool === 'view' ? 'grab' : 'crosshair';
+    });
+  });
+
+  stampTextInput.addEventListener('input', () => {
+    localStorage.setItem('mb_stamp_text', stampTextInput.value);
+  });
+
+  document.querySelectorAll('#textSizeGroup .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      textSizeRatio = Number(btn.dataset.tsize);
+      localStorage.setItem('mb_text_size', String(textSizeRatio));
+      document.querySelectorAll('#textSizeGroup .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  document.querySelectorAll('#colorDots .color-dot').forEach(dot => {
+    dot.addEventListener('click', () => {
+      drawColor = dot.dataset.color;
+      localStorage.setItem('mb_draw_color', drawColor);
+      document.querySelectorAll('#colorDots .color-dot').forEach(d => d.classList.toggle('active', d === dot));
+    });
+  });
+
+  delSelBtn.addEventListener('click', () => {
+    if (activeIdx < 0 || selectedAnnIdx < 0) return;
+    photos[activeIdx].annotations.splice(selectedAnnIdx, 1);
+    selectedAnnIdx = -1;
+    scheduleDraftSave();
+    renderPreview();
+  });
+
+  undoDrawBtn.addEventListener('click', () => {
+    if (activeIdx < 0) return;
+    const anns = photos[activeIdx].annotations;
+    if (anns.length) {
+      anns.pop();
+      selectedAnnIdx = -1;
+      scheduleDraftSave();
+      renderPreview();
+    }
+  });
+
+  clearDrawBtn.addEventListener('click', () => {
+    if (activeIdx < 0) return;
+    photos[activeIdx].annotations = [];
+    selectedAnnIdx = -1;
+    scheduleDraftSave();
+    renderPreview();
+  });
+
+  function getNormCoord(e) {
+    const rect = previewCanvas.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    return { x, y };
+  }
+
+  function hitTestAnn(photo, pt) {
+    const anns = photo.annotations || [];
+    const w = photo.img.naturalWidth || photo.img.width;
+    const h = photo.img.naturalHeight || photo.img.height;
+    const ctx = previewCanvas.getContext('2d');
+    for (let i = anns.length - 1; i >= 0; i--) {
+      const a = anns[i];
+      if (a.type === 'text' && a.text) {
+        const fs = Math.max(16, Math.round(Math.min(w, h) * (a.size || 0.048)));
+        ctx.font = `700 ${fs}px sans-serif`;
+        const halfW = Math.max(0.05, (ctx.measureText(a.text).width / w) / 2 + 0.025);
+        const halfH = Math.max(0.035, (fs / h) / 2 + 0.02);
+        if (Math.abs(pt.x - a.x) <= halfW && Math.abs(pt.y - a.y) <= halfH) {
+          return i;
+        }
+      } else if (a.type === 'circle') {
+        const minX = Math.min(a.x1, a.x2) - 0.02;
+        const maxX = Math.max(a.x1, a.x2) + 0.02;
+        const minY = Math.min(a.y1, a.y2) - 0.02;
+        const maxY = Math.max(a.y1, a.y2) + 0.02;
+        if (pt.x >= minX && pt.x <= maxX && pt.y >= minY && pt.y <= maxY) {
+          return i;
+        }
+      }
+    }
+    return -1;
+  }
+
+  previewCanvas.addEventListener('pointerdown', (e) => {
+    if (activeIdx < 0) return;
+    const p = photos[activeIdx];
+    const pt = getNormCoord(e);
+
+    if (drawTool === 'view' || drawTool === 'text') {
+      const hit = hitTestAnn(p, pt);
+      if (hit >= 0) {
+        e.preventDefault();
+        selectedAnnIdx = hit;
+        const a = p.annotations[hit];
+        const cx = a.type === 'text' ? a.x : (a.x1 + a.x2) / 2;
+        const cy = a.type === 'text' ? a.y : (a.y1 + a.y2) / 2;
+        draggingAnn = { idx: hit, dx: pt.x - cx, dy: pt.y - cy, lastPt: pt };
+        previewCanvas.setPointerCapture(e.pointerId);
+        previewCanvas.style.touchAction = 'none';
+        renderPreview();
+        return;
+      }
+      selectedAnnIdx = -1;
+      if (drawTool === 'view') {
+        swipeStart = { x: e.clientX, y: e.clientY };
+        renderPreview();
+        return;
+      }
+      const txt = stampTextInput.value.trim();
+      if (!txt) {
+        showToast('먼저 위 칸에 넣을 글자를 입력해 주세요');
+        stampTextInput.focus();
+        renderPreview();
+        return;
+      }
+      p.annotations.push({
+        type: 'text',
+        color: drawColor,
+        size: textSizeRatio,
+        text: txt,
+        x: pt.x,
+        y: pt.y
+      });
+      selectedAnnIdx = p.annotations.length - 1;
+      draggingAnn = { idx: selectedAnnIdx, dx: 0, dy: 0, lastPt: pt };
+      previewCanvas.setPointerCapture(e.pointerId);
+      previewCanvas.style.touchAction = 'none';
+      scheduleDraftSave();
+      renderPreview();
+      return;
+    }
+
+    e.preventDefault();
+    selectedAnnIdx = -1;
+    previewCanvas.setPointerCapture(e.pointerId);
+    if (drawTool === 'circle') {
+      activeStroke = { type: 'circle', color: drawColor, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+    }
+    renderPreview();
+  });
+
+  previewCanvas.addEventListener('pointermove', (e) => {
+    if (draggingAnn && activeIdx >= 0) {
+      e.preventDefault();
+      const pt = getNormCoord(e);
+      const a = photos[activeIdx].annotations[draggingAnn.idx];
+      if (!a) return;
+      if (a.type === 'text') {
+        a.x = Math.max(0.02, Math.min(0.98, pt.x - draggingAnn.dx));
+        a.y = Math.max(0.02, Math.min(0.98, pt.y - draggingAnn.dy));
+      } else if (a.type === 'circle') {
+        const moveX = pt.x - draggingAnn.lastPt.x;
+        const moveY = pt.y - draggingAnn.lastPt.y;
+        a.x1 += moveX; a.x2 += moveX;
+        a.y1 += moveY; a.y2 += moveY;
+        draggingAnn.lastPt = pt;
+      }
+      renderPreview();
+      return;
+    }
+    if (!activeStroke) return;
+    e.preventDefault();
+    const pt = getNormCoord(e);
+    if (activeStroke.type === 'circle') {
+      activeStroke.x2 = pt.x;
+      activeStroke.y2 = pt.y;
+    }
+    renderPreview();
+  });
+
+  function finishStroke(e) {
+    if (draggingAnn) {
+      draggingAnn = null;
+      previewCanvas.style.touchAction = drawTool === 'circle' ? 'none' : 'pan-y';
+      scheduleDraftSave();
+      return;
+    }
+    if (swipeStart && e && photos.length > 1) {
+      const dx = e.clientX - swipeStart.x;
+      const dy = e.clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (dx < 0 && activeIdx < photos.length - 1) {
+          activeIdx++;
+          scheduleDraftSave();
+          renderThumbs();
+          renderRowsEditor();
+          renderPreview();
+        } else if (dx > 0 && activeIdx > 0) {
+          activeIdx--;
+          scheduleDraftSave();
+          renderThumbs();
+          renderRowsEditor();
+          renderPreview();
+        }
+        return;
+      }
+    }
+    swipeStart = null;
+    if (!activeStroke || activeIdx < 0) return;
+    photos[activeIdx].annotations.push(activeStroke);
+    selectedAnnIdx = photos[activeIdx].annotations.length - 1;
+    activeStroke = null;
+    scheduleDraftSave();
+    renderPreview();
+  }
+  previewCanvas.addEventListener('pointerup', finishStroke);
+  previewCanvas.addEventListener('pointercancel', finishStroke);
+
+  copyImgBtn.addEventListener('click', async () => {
+    if (activeIdx < 0) return;
+    const p = photos[activeIdx];
+    try {
+      const off = document.createElement('canvas');
+      drawStampedCanvas(off, p);
+      off.toBlob(async (blob) => {
+        if (navigator.clipboard && window.ClipboardItem) {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          showToast('복사 완료! 카톡 창에 Ctrl+V로 붙여넣으세요');
+        } else {
+          showToast('이 브라우저에서는 이미지 복사가 지원되지 않아요');
+        }
+      }, 'image/png', 1);
+    } catch (e) {
+      showToast('클립보드 복사 권한이 없어 [현재 사진 저장]을 이용해 주세요');
+    }
+  });
+
+  shareKakaoBtn.addEventListener('click', async () => {
+    if (activeIdx < 0) return;
+    const p = photos[activeIdx];
+    const fname = outName(p, activeIdx, photos.length, 'jpg');
+    // 1장 공유도 전체 공유처럼 Web Share API를 먼저 시도한다
+    if (navigator.share) {
+      try {
+        const file = await new Promise((resolve) => {
+          const off = document.createElement('canvas');
+          drawStampedCanvas(off, p);
+          off.toBlob(blob => {
+            resolve(blob ? new File([blob], fname, { type: 'image/jpeg' }) : null);
+          }, 'image/jpeg', 0.93);
+        });
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "민철보드 현장 사진" });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const dataUrl = renderToDataUrl(p, 'image/jpeg', 0.93);
+    triggerDownloadUrl(dataUrl, fname);
+    showToast('공유 창이 열리면 카카오톡을 선택해 주세요');
+  });
+
+  shareAllKakaoBtn.addEventListener('click', async () => {
+    if (!photos.length) return;
+    if (navigator.canShare) {
+      try {
+        const files = await Promise.all(photos.map((p, i) => new Promise((resolve) => {
+          const off = document.createElement('canvas');
+          drawStampedCanvas(off, p);
+          off.toBlob(blob => {
+            resolve(new File([blob], outName(p, i, photos.length, 'jpg'), { type: 'image/jpeg' }));
+          }, 'image/jpeg', 0.93);
+        })));
+        if (navigator.canShare({ files })) {
+          await navigator.share({ files, title: "민철보드 현장 사진" });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    showToast(`총 ${photos.length}장 공유/저장을 순서대로 실행합니다...`);
+    for (let i = 0; i < photos.length; i++) {
+      const p = photos[i];
+      const dataUrl = renderToDataUrl(p, 'image/jpeg', 0.93);
+      triggerDownloadUrl(dataUrl, outName(p, i, photos.length, 'jpg'));
+      await new Promise(r => setTimeout(r, 420));
+    }
+  });
+
+  saveOneBtn.addEventListener('click', () => {
+    if (activeIdx < 0) return;
+    const p = photos[activeIdx];
+    const dataUrl = renderToDataUrl(p, 'image/jpeg', 0.93);
+    triggerDownloadUrl(dataUrl, outName(p, activeIdx, photos.length, 'jpg'));
+    showToast('사진을 저장했어요');
+  });
+
+  saveAllBtn.addEventListener('click', async () => {
+    if (!photos.length) return;
+    showToast(`총 ${photos.length}장 저장을 시작합니다...`);
+    for (let i = 0; i < photos.length; i++) {
+      const p = photos[i];
+      const dataUrl = renderToDataUrl(p, 'image/jpeg', 0.93);
+      triggerDownloadUrl(dataUrl, outName(p, i, photos.length, 'jpg'));
+      await new Promise(r => setTimeout(r, 320));
+    }
+    showToast(`${photos.length}장 저장을 완료했어요!`);
+  });
+
+  // ===== 사진 대지 =====
+  sheetTitleInput.value = localStorage.getItem('mb_sheet_title') || '';
+  sheetTitleInput.addEventListener('input', () => {
+    localStorage.setItem('mb_sheet_title', sheetTitleInput.value);
+  });
+  sheetLayoutSel.value = localStorage.getItem('mb_sheet_layout') || '4';
+  sheetLayoutSel.addEventListener('change', () => {
+    localStorage.setItem('mb_sheet_layout', sheetLayoutSel.value);
+  });
+
+  const SHEET_LAYOUTS = { '1': [1, 1], '2': [1, 2], '4': [2, 2], '6': [2, 3], '9': [3, 3] };
+
+  // ===== 사진 대지: 순서·설명 상태 도우미 =====
+  function sheetItemKey(p) {
+    return p && p.url !== undefined ? p.url : (p ? p.id : undefined);
+  }
+  function getSheetSource() {
+    // 사진 대지는 보드판 사진(photos)을 끌어오지 않고, 갤러리에서 고른 사진(sheetPhotos)만 쓴다
+    return sheetPhotos;
+  }
+  function captureSheetState() {
+    const src = getSheetSource();
+    return src.map((p, i) => ({ key: sheetItemKey(p), off: sheetOffsets[i], cap: sheetCaptions[i] }));
+  }
+  function restoreSheetState(prev) {
+    const src = getSheetSource();
+    const map = new Map((prev || []).map(e => [e.key, e]));
+    const nextOff = {}, nextCap = {};
+    src.forEach((p, i) => {
+      const e = map.get(sheetItemKey(p));
+      if (!e) return;
+      if (e.off) nextOff[i] = e.off;
+      if (e.cap) nextCap[i] = e.cap;
+    });
+    sheetOffsets = nextOff;
+    sheetCaptions = nextCap;
+  }
+  function swapIndexedMap(map, a, b) {
+    const va = map[a], vb = map[b];
+    delete map[a];
+    delete map[b];
+    if (vb !== undefined) map[a] = vb;
+    if (va !== undefined) map[b] = va;
+  }
+  function getSheetPagePer() {
+    return Number(sheetLayoutSel.value) || 4;
+  }
+  const SHEET_TAGS = ['작업 전', '작업 중', '작업 후'];
+  function getSheetCaption(i) {
+    return String(sheetCaptions[i] || '').trim();
+  }
+  function setSheetCaption(i, val) {
+    const v = String(val === undefined || val === null ? '' : val).slice(0, 40);
+    if (v.trim()) sheetCaptions[i] = v;
+    else delete sheetCaptions[i];
+    scheduleDraftSave();
+  }
+  function sheetCaptionTagOf(text) {
+    const m = /^\s*\[(작업 전|작업 중|작업 후)\]\s*/.exec(String(text || ''));
+    return m ? m[1] : null;
+  }
+  function syncCaptionTagButtons() {
+    const active = sheetSelIdx >= 0 ? sheetCaptionTagOf(sheetCaptions[sheetSelIdx] || '') : null;
+    sheetCaptionTagBtns.forEach(b => b.classList.toggle('active', active === b.dataset.tag));
+  }
+  function applySheetCaptionTag(tag) {
+    if (sheetSelIdx < 0) return;
+    const cur = sheetCaptions[sheetSelIdx] || '';
+    const existing = sheetCaptionTagOf(cur);
+    const body = existing ? cur.replace(/^\s*\[(작업 전|작업 중|작업 후)\]\s*/, '') : cur;
+    let next;
+    if (existing === tag) next = body; // 같은 버튼을 다시 누르면 라벨 제거(토글)
+    else next = `[${tag}] ` + body.replace(/^\s+/, ''); // 다른 라벨이 맨 앞에 있으면 교체
+    next = next.slice(0, 40);
+    setSheetCaption(sheetSelIdx, next);
+    sheetCaptionInput.value = sheetCaptions[sheetSelIdx] || '';
+    refreshSheetPreview();
+  }
+  function moveSheetPhoto(dir) {
+    const src = getSheetSource();
+    const idx = sheetSelIdx;
+    const ni = idx + dir;
+    if (idx < 0 || ni < 0 || ni >= src.length) return;
+    const t = sheetPhotos[idx];
+    sheetPhotos[idx] = sheetPhotos[ni];
+    sheetPhotos[ni] = t;
+    swapIndexedMap(sheetOffsets, idx, ni);
+    swapIndexedMap(sheetCaptions, idx, ni);
+    sheetSelIdx = ni;
+    sheetPage = Math.floor(ni / getSheetPagePer());
+    scheduleDraftSave();
+    refreshSheetUI();
+    refreshSheetPreview();
+  }
+  sheetMovePrevBtn.addEventListener('click', () => moveSheetPhoto(-1));
+  sheetMoveNextBtn.addEventListener('click', () => moveSheetPhoto(1));
+
+  // ===== 자판 위 미니 바 + 설명 입력 고정 (visualViewport 기준) =====
+  let sheetDockFixed = false;
+  let sheetDockHoldFocus = false; // ◀ 이전/다음 ▶, [작업 전/중/후] 버튼 탭으로 포커스를 유지하는 동안
+  function sheetKeyboardOpen() {
+    const vv = window.visualViewport;
+    if (!vv) return false;
+    return (window.innerHeight - vv.height) > 80;
+  }
+  function updateSheetDockPosition() {
+    const vv = window.visualViewport;
+    if (!vv || !sheetCaptionDock) return;
+    const bottom = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+    sheetCaptionDock.style.bottom = bottom + 'px';
+  }
+  function fixSheetCaptionDock() {
+    if (!sheetCaptionDock) return;
+    if (!sheetDockFixed) {
+      sheetDockFixed = true;
+      sheetCaptionDock.classList.add('dock-fixed');
+    }
+    updateSheetDockPosition();
+    // 고정 바가 하단 콘텐츠를 가리지 않게 사진 대지 탭에 고정 바 높이만큼 여백 확보
+    const h = sheetCaptionDock.offsetHeight || 0;
+    sheetTab.style.paddingBottom = (h + 24) + 'px';
+  }
+  function unfixSheetCaptionDock() {
+    if (!sheetCaptionDock) return;
+    if (!sheetDockFixed && !sheetCaptionDock.classList.contains('dock-fixed') && !sheetTab.style.paddingBottom) return;
+    sheetDockFixed = false;
+    sheetCaptionDock.classList.remove('dock-fixed');
+    sheetCaptionDock.style.bottom = '';
+    sheetTab.style.paddingBottom = '';
+  }
+  function syncSheetCaptionDock() {
+    if (!sheetCaptionDock) return;
+    const focused = document.activeElement === sheetCaptionInput || sheetDockHoldFocus;
+    if (focused && sheetKeyboardOpen() && sheetTab.style.display !== 'none') fixSheetCaptionDock();
+    else unfixSheetCaptionDock();
+  }
+  sheetCaptionInput.addEventListener('focus', syncSheetCaptionDock);
+  sheetCaptionInput.addEventListener('blur', () => {
+    if (sheetDockHoldFocus) return;
+    setTimeout(() => {
+      if (sheetDockHoldFocus) return;
+      if (document.activeElement !== sheetCaptionInput) unfixSheetCaptionDock();
+    }, 0);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncSheetCaptionDock);
+    window.visualViewport.addEventListener('scroll', () => { if (sheetDockFixed) updateSheetDockPosition(); });
+  }
+  window.addEventListener('resize', syncSheetCaptionDock);
+
+  // ===== 사진 이동(◀ 이전 / 다음 ▶): 설명 입력 중 자판을 내리지 않고 다른 사진으로 넘긴다 =====
+  let sheetCaptionThumbKey = '';
+  let sheetNavKeepFocus = false;
+  function selectSheetPhoto(dir) {
+    const src = getSheetSource();
+    const ni = sheetSelIdx + dir;
+    if (sheetSelIdx < 0 || ni < 0 || ni >= src.length) return false;
+    sheetSelIdx = ni;
+    // 다음 장에 있는 사진으로 넘어가면 미리보기도 그 사진이 있는 장으로 따라간다
+    sheetPage = Math.floor(ni / getSheetPagePer());
+    refreshSheetPreview();
+    return true;
+  }
+  function bindSheetPhotoNavBtn(btn, dir) {
+    // pointerdown/mousedown 기본 동작을 막아 버튼을 눌러도 입력칸 포커스(모바일 자판)가 유지되게 한다
+    btn.addEventListener('pointerdown', (e) => {
+      sheetNavKeepFocus = (document.activeElement === sheetCaptionInput);
+      sheetDockHoldFocus = sheetNavKeepFocus || sheetDockFixed;
+      e.preventDefault();
+    });
+    btn.addEventListener('mousedown', (e) => { e.preventDefault(); });
+    btn.addEventListener('pointercancel', () => { sheetDockHoldFocus = false; });
+    btn.addEventListener('click', () => {
+      const keep = sheetNavKeepFocus || sheetDockHoldFocus || document.activeElement === sheetCaptionInput;
+      sheetNavKeepFocus = false;
+      sheetDockHoldFocus = false;
+      if (!selectSheetPhoto(dir)) return;
+      if (keep) {
+        sheetCaptionInput.focus();
+        try {
+          const L = sheetCaptionInput.value.length;
+          sheetCaptionInput.setSelectionRange(L, L);
+        } catch (e) {}
+        syncSheetCaptionDock();
+      }
+    });
+  }
+  bindSheetPhotoNavBtn(sheetPrevPhotoBtn, -1);
+  bindSheetPhotoNavBtn(sheetNextPhotoBtn, 1);
+  sheetCaptionInput.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const src = getSheetSource();
+    if (sheetSelIdx >= 0 && sheetSelIdx < src.length - 1) {
+      e.preventDefault();
+      if (selectSheetPhoto(1)) sheetCaptionInput.focus();
+    }
+  });
+  sheetCaptionInput.addEventListener('input', () => {
+    if (sheetSelIdx < 0) return;
+    setSheetCaption(sheetSelIdx, sheetCaptionInput.value);
+    syncCaptionTagButtons();
+    refreshSheetPreview();
+  });
+  sheetCaptionTagBtns.forEach(b => {
+    // pointerdown 기본 동작을 막아 [작업 전/중/후] 버튼을 눌러도 입력칸 포커스(자판·고정 바)가 유지되게 한다
+    b.addEventListener('pointerdown', (e) => {
+      sheetDockHoldFocus = (document.activeElement === sheetCaptionInput || sheetDockFixed);
+      sheetNavKeepFocus = (document.activeElement === sheetCaptionInput);
+      e.preventDefault();
+    });
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('pointercancel', () => { sheetDockHoldFocus = false; });
+    b.addEventListener('click', () => {
+      const keep = sheetDockHoldFocus || sheetNavKeepFocus || document.activeElement === sheetCaptionInput;
+      sheetDockHoldFocus = false;
+      sheetNavKeepFocus = false;
+      applySheetCaptionTag(b.dataset.tag);
+      if (keep) {
+        sheetCaptionInput.focus();
+        try {
+          const L = sheetCaptionInput.value.length;
+          sheetCaptionInput.setSelectionRange(L, L);
+        } catch (e) {}
+        syncSheetCaptionDock();
+      }
+    });
+  });
+
+  function renderSheetCanvases() {
+    const per = Number(sheetLayoutSel.value) || 4;
+    const [cols, rows] = SHEET_LAYOUTS[String(per)] || [2, 2];
+    const PAPERS = { A4: [210, 297], A3: [297, 420], B4: [257, 364], Letter: [216, 279] };
+    let [pwMm, phMm] = PAPERS[sheetPaperSel.value] || PAPERS.A4;
+    if (sheetOrientSel.value === 'landscape') [pwMm, phMm] = [phMm, pwMm];
+    const W = Math.round(pwMm / 25.4 * 200), H = Math.round(phMm / 25.4 * 200); // 200dpi
+    const margin = 56, gap = 24;
+    const maxTitleW = W - margin * 2;
+    // 제목: 글자 크기는 제목 내용·줄 수와 상관없이 항상 같은 고정 크기 (폴더로 묶은 출력물끼리 일관성)
+    // A4 기준 약 76~84px(세로 79, 가로 82), A3 등 큰 용지는 비례해서 커진다
+    const titleFont = Math.floor(Math.min(W * 0.048, H * 0.05));
+    const titleFontCss = (px) => `700 ${px}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
+    const MAX_TITLE_LINES = 2;
+    const lineH = Math.round(titleFont * 1.22);
+    // Enter(줄바꿈)로 나눈 줄들을 기준으로 하되, 한 줄이 안쪽 폭을 넘으면 글자 단위로 자동 줄바꿈.
+    // 제목 칸은 1줄이든 2줄이든 항상 2줄 높이로 고정해 사진 시작 위치가 장마다 같다 (2줄을 넘으면 끝을 …로)
+    const rawTitleLines = sheetTitleInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const titleLines = [];
+    if (rawTitleLines.length) {
+      const mctx = document.createElement('canvas').getContext('2d');
+      mctx.font = titleFontCss(titleFont);
+      let truncated = false;
+      for (const rl of rawTitleLines) {
+        let rest = rl;
+        while (rest.length) {
+          if (titleLines.length >= MAX_TITLE_LINES) { truncated = true; break; }
+          let cut = rest.length;
+          while (cut > 1 && mctx.measureText(rest.slice(0, cut)).width > maxTitleW) cut--;
+          if (cut < rest.length) {
+            // 영문 등은 단어 중간 대신 가까운 띄어쓰기 자리에서 줄을 바꾼다
+            const sp = rest.lastIndexOf(' ', cut - 1);
+            if (sp > 0 && sp >= cut * 0.5) cut = sp;
+          }
+          const seg = rest.slice(0, cut).trim();
+          rest = rest.slice(cut).trimStart();
+          if (seg) titleLines.push(seg);
+          if (titleLines.length >= MAX_TITLE_LINES) { if (rest.length) truncated = true; break; }
+        }
+        if (truncated) break;
+      }
+      if (truncated && titleLines.length) {
+        let last = titleLines[titleLines.length - 1];
+        while (last && mctx.measureText(last + '…').width > maxTitleW) last = last.slice(0, -1);
+        titleLines[titleLines.length - 1] = last + '…';
+      }
+    }
+    const titlePad = Math.round(titleFont * 0.22); // 제목 아래 여백
+    const titleH = titleLines.length ? MAX_TITLE_LINES * lineH + titlePad : 10;
+    const cellW = (W - margin * 2 - gap * (cols - 1)) / cols;
+    const cellH = (H - margin - titleH - gap * (rows - 1) - margin) / rows;
+    // 사진 설명(한 줄) 글자 크기·높이 — 설명이 있는 행에서만 사진 칸 아래에 확보한다
+    const captionFont = Math.max(14, Math.round(titleFont * 0.40));
+    const captionH = Math.round(captionFont * 1.5);
+    const captionFontCss = (px) => `600 ${px}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
+    const source = getSheetSource();
+    const totalPages = Math.max(1, Math.ceil(source.length / per));
+    const pages = [];
+    const pageGeoms = [];
+    for (let start = 0, pageIdx = 0; start < source.length; start += per, pageIdx++) {
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+      if (titleLines.length) {
+        ctx.fillStyle = '#111111';
+        ctx.font = titleFontCss(titleFont);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        // 제목 영역 높이(titleH)는 2줄 기준으로 고정이다.
+        // 1줄 제목은 그 2줄 영역의 세로 가운데(위 여백과 제목 아래 여백이 대칭)에, 2줄은 기존처럼 첫 줄부터 그린다.
+        const startY = titleLines.length === 1 ? margin + (titleH - titlePad) / 2 : margin + lineH / 2;
+        titleLines.forEach((ln, li) => ctx.fillText(ln, W / 2, startY + li * lineH, maxTitleW));
+        // 제목 아래 얇은 구분선 (제목이 있을 때만)
+        ctx.save();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(margin, margin + titleH - 12);
+        ctx.lineTo(W - margin, margin + titleH - 12);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const chunk = source.slice(start, start + per);
+      const pageRows = Math.ceil(chunk.length / cols) || 1;
+      // 행(row) 단위로 설명 유무를 확인하고, 설명이 있는 행만 사진 칸 아래에 captionH를 확보한다
+      const rowHasCaption = [];
+      const rowHeights = [];
+      const rowTops = [];
+      let yCursor = margin + titleH;
+      for (let r = 0; r < pageRows; r++) {
+        let has = false;
+        for (let col = 0; col < cols; col++) {
+          const i = r * cols + col;
+          if (i >= chunk.length) break;
+          if (getSheetCaption(start + i)) { has = true; break; }
+        }
+        rowHasCaption.push(has);
+        const rh = cellH - (has ? captionH : 0);
+        rowHeights.push(rh);
+        rowTops.push(yCursor);
+        // 설명이 있는 행도 사진 칸 + 설명 1줄을 합친 높이는 원래 cellH 그대로라 다음 행 위치가 밀리지 않는다
+        yCursor += rh + (has ? captionH : 0) + gap;
+      }
+      chunk.forEach((p, i) => {
+        const col = i % cols, row = Math.floor(i / cols);
+        const x = margin + col * (cellW + gap);
+        const y = rowTops[row];
+        const ch = rowHeights[row];
+        const off = document.createElement('canvas');
+        off.width = p.img.naturalWidth;
+        off.height = p.img.naturalHeight;
+        off.getContext('2d').drawImage(p.img, 0, 0);
+        const o = sheetOffsets[start + i] || { x: 0.5, y: 0.5, z: 1 };
+        const baseScale = sheetFitSel.value === 'cover'
+          ? Math.max(cellW / off.width, ch / off.height)
+          : Math.min(cellW / off.width, ch / off.height);
+        const scale = baseScale * (o.z || 1);
+        const dw = off.width * scale, dh = off.height * scale;
+        const dx = x + (cellW - dw) * o.x, dy = y + (ch - dh) * o.y;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, cellW, ch);
+        ctx.clip();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x, y, cellW, ch);
+        ctx.drawImage(off, dx, dy, dw, dh);
+        ctx.restore();
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x, y, cellW, ch);
+      });
+      // 사진별 한 줄 설명: 설명이 있는 행의 사진 칸 아래, 1줄 가운데 정렬(자동 축소 후 말줄임)
+      if (rowHasCaption.some(Boolean)) {
+        chunk.forEach((p, i) => {
+          const cap = getSheetCaption(start + i);
+          if (!cap) return;
+          const col = i % cols, row = Math.floor(i / cols);
+          const x = margin + col * (cellW + gap);
+          const cy = rowTops[row] + rowHeights[row];
+          const maxW = cellW - 8;
+          let size = captionFont;
+          ctx.font = captionFontCss(size);
+          while (size > 12 && ctx.measureText(cap).width > maxW) {
+            size -= 1;
+            ctx.font = captionFontCss(size);
+          }
+          let out = cap;
+          if (ctx.measureText(out).width > maxW) {
+            while (out.length > 1 && ctx.measureText(out + '…').width > maxW) out = out.slice(0, -1);
+            out += '…';
+          }
+          ctx.fillStyle = '#334155';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(out, x + cellW / 2, cy + captionH * 0.5, maxW);
+        });
+      }
+      // 페이지 번호: 2장 이상일 때만 하단 중앙에 작은 회색 글씨로
+      if (totalPages > 1) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = `600 ${Math.max(16, Math.round(titleFont * 0.36))}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${pageIdx + 1} / ${totalPages}`, W / 2, H - margin * 0.45, W - margin * 2);
+      }
+      pages.push(c);
+      pageGeoms.push({ rowTops, rowHeights, rowHasCaption });
+    }
+    lastSheetGeom = { W, H, margin, gap, titleH, titleFont, lineH, titleLines: titleLines.slice(), cellW, cellH, captionFont, captionH, cols, rows, per, pwMm, phMm, pageGeoms };
+    return pages;
+  }
+
+  function sheetBaseName() {
+    // 줄바꿈은 파일명이 깨지지 않게 '-'로 잇고, 쓸 수 없는 문자·연속 기호는 정리한다
+    const t = sheetTitleInput.value.trim()
+      .replace(/\s*[\r\n]+\s*/g, '-')
+      .replace(/[\\/:*?"<>|]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
+    return t || `현장사진_${sheetPaperSel.value}_${todayStr()}`;
+  }
+
+  // JPEG 이미지를 그대로 넣는 최소 PDF 만들기 (외부 라이브러리 없이 오프라인 동작)
+  function canvasesToPdfBlob(canvases) {
+    const enc = new TextEncoder();
+    const parts = [];
+    const offsets = [];
+    let pos = 0;
+    const push = (data) => {
+      const bytes = typeof data === 'string' ? enc.encode(data) : data;
+      parts.push(bytes);
+      pos += bytes.length;
+    };
+    const obj = (num, body) => {
+      offsets[num] = pos;
+      push(`${num} 0 obj\n`);
+      if (typeof body === 'function') body(); else push(body);
+      push('\nendobj\n');
+    };
+    const jpegs = canvases.map(c => {
+      const b64 = c.toDataURL('image/jpeg', 0.92).split(',')[1];
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    });
+    const n = canvases.length;
+    // 객체 번호: 1=Catalog, 2=Pages, 페이지 i: 3+i*3=Page, 4+i*3=Contents, 5+i*3=Image
+    push('%PDF-1.4\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    const kids = canvases.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+    obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${n} >>`);
+    canvases.forEach((c, i) => {
+      const pageNum = 3 + i * 3, contNum = 4 + i * 3, imgNum = 5 + i * 3;
+      const pwPt = (lastSheetGeom.pwMm * 72 / 25.4).toFixed(2), phPt = (lastSheetGeom.phMm * 72 / 25.4).toFixed(2);
+      obj(pageNum, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pwPt} ${phPt}] /Resources << /XObject << /Im${i} ${imgNum} 0 R >> >> /Contents ${contNum} 0 R >>`);
+      const content = `q ${pwPt} 0 0 ${phPt} 0 0 cm /Im${i} Do Q`;
+      obj(contNum, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+      obj(imgNum, () => {
+        push(`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegs[i].length} >>\nstream\n`);
+        push(jpegs[i]);
+        push('\nendstream');
+      });
+    });
+    const total = 3 + n * 3;
+    const xrefPos = pos;
+    push(`xref\n0 ${total}\n0000000000 65535 f \n`);
+    for (let i = 1; i < total; i++) {
+      push(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+    }
+    push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+
+  function refreshSheetUI() {
+    sheetPhotoCount.textContent = `선택한 사진 ${sheetPhotos.length}장`;
+    saveSheetBtn.disabled = sheetPhotos.length === 0;
+    shareSheetBtn.disabled = sheetPhotos.length === 0;
+    clearSheetPhotosBtn.style.display = sheetPhotos.length ? '' : 'none';
+    sheetThumbStrip.style.display = sheetPhotos.length ? 'flex' : 'none';
+    sheetThumbStrip.innerHTML = '';
+    sheetPhotos.forEach((p, i) => {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:relative; width:64px; height:64px;';
+      const im = document.createElement('img');
+      im.src = p.url;
+      const isSelThumb = i === sheetSelIdx;
+      im.title = `${i + 1}번 사진 선택`;
+      im.style.cssText = `width:64px; height:64px; object-fit:cover; border-radius:8px; cursor:pointer; border:2px solid ${isSelThumb ? '#2563eb' : 'var(--border)'};` + (isSelThumb ? ' outline:2px solid #2563eb; outline-offset:1px;' : '');
+      im.addEventListener('click', () => {
+        // 썸네일을 누르면 그 사진이 선택되고, 그 사진이 있는 페이지로 자동 이동한다
+        sheetSelIdx = i;
+        sheetPage = Math.floor(i / getSheetPagePer());
+        refreshSheetUI();
+        refreshSheetPreview();
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = '×';
+      del.title = '이 사진 빼기';
+      del.style.cssText = 'position:absolute; top:-6px; right:-6px; width:22px; height:22px; border-radius:50%; border:none; background:rgba(0,0,0,.65); color:#fff; font-size:14px; line-height:1; cursor:pointer;';
+      del.addEventListener('click', () => {
+        // 삭제 전에 사진별 상태(잘림 위치·설명)를 사진 키와 함께 기록해 두고, 삭제 뒤 남은 사진에 다시 붙인다
+        const before = captureSheetState();
+        const wasSelectedKey = (sheetSelIdx >= 0 && sheetPhotos[sheetSelIdx]) ? sheetPhotos[sheetSelIdx].url : null;
+        if (sheetPhotos[i].url && sheetPhotos[i].url.startsWith('blob:')) URL.revokeObjectURL(sheetPhotos[i].url);
+        sheetPhotos.splice(i, 1);
+        restoreSheetState(before);
+        if (wasSelectedKey) {
+          sheetSelIdx = sheetPhotos.findIndex(x => x.url === wasSelectedKey);
+        } else {
+          sheetSelIdx = -1;
+        }
+        if (sheetSelIdx < 0) sheetSelIdx = -1;
+        scheduleDraftSave();
+        refreshSheetUI();
+        renderPreview();
+        refreshSheetPreview();
+      });
+      wrap.appendChild(im);
+      wrap.appendChild(del);
+      sheetThumbStrip.appendChild(wrap);
+    });
+  }
+
+  // 사진을 새로 추가했을 때만 미리보기(페이지 네비 포함)가 화면 상단 헤더 아래에 오도록 한 번 부드럽게 스크롤한다.
+  // 초기 로드나 임시저장 복구([이어서 하기])에서는 부르지 않는다.
+  function scrollToSheetPreview() {
+    const wrap = document.getElementById('sheetPreviewWrap');
+    if (!wrap || !wrap.offsetParent) return;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        try { wrap.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        catch (e) { try { wrap.scrollIntoView(true); } catch (e2) {} }
+      });
+    });
+  }
+  pickSheetPhotosBtn.addEventListener('click', () => sheetFileInput.click());
+  // 보드판 탭의 photos를 drawStampedCanvas()로 렌더링한 완성본(보드판 포함)으로 사진 대지에 수동으로 가져온다
+  importBoardPhotosBtn.addEventListener('click', async () => {
+    await takeOverPendingDraft();
+    if (!photos.length) { showToast('보드판에 사진이 없어요'); return; }
+    const added = [];
+    for (const p of photos.slice()) {
+      const off = document.createElement('canvas');
+      drawStampedCanvas(off, p);
+      let dataUrl = '';
+      try { dataUrl = off.toDataURL('image/jpeg', 0.92); } catch (e) { dataUrl = ''; }
+      if (!dataUrl) continue;
+      const img = await loadImageFromSrc(dataUrl);
+      if (!img) continue;
+      added.push({ img, url: dataUrl, name: p.name || '', dataUrl });
+    }
+    if (!added.length) { showToast('보드판 사진을 가져오지 못했어요'); return; }
+    sheetPhotos.push(...added);
+    if (sheetSelIdx < 0) sheetSelIdx = 0; // 사진을 넣으면 첫 사진 편집 패널이 바로 열리게
+    scheduleDraftSave();
+    refreshSheetUI();
+    renderPreview();
+    refreshSheetPreview();
+    scrollToSheetPreview();
+    showToast(`보드판 사진 ${added.length}장을 사진 대지에 가져왔어요`);
+  });
+  sheetFileInput.addEventListener('change', async () => {
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="18"/><name val="맑은 고딕"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs></styleSheet>`;
+    const files = [...sheetFileInput.files].filter(f => f.type.startsWith('image/'));
+    sheetFileInput.value = '';
+    await takeOverPendingDraft();
+    let addedToSheet = 0;
+    for (const f of files) {
+      const url = URL.createObjectURL(f);
+      const img = new Image();
+      const ok = await new Promise(res => {
+        img.onload = () => res(true);
+        img.onerror = () => res(false);
+        img.src = url;
+      });
+      if (ok) {
+        // 임시저장(IndexedDB)에 다시 쓰기 위해 원본 파일을 dataUrl로도 들고 있는다
+        let dataUrl = '';
+        try {
+          dataUrl = await new Promise(res => {
+            const fr = new FileReader();
+            fr.onload = (ev) => res(ev && ev.target ? ev.target.result : '');
+            fr.onerror = () => res('');
+            fr.readAsDataURL(f);
+          });
+        } catch (e) { dataUrl = ''; }
+        sheetPhotos.push({ img, url, name: f.name || '', dataUrl });
+        addedToSheet++;
+      } else URL.revokeObjectURL(url);
+    }
+    if (sheetPhotos.length > 0 && sheetSelIdx < 0) sheetSelIdx = 0; // 사진을 넣으면 첫 사진 편집 패널이 바로 열리게
+    scheduleDraftSave();
+    refreshSheetUI();
+    renderPreview();
+    refreshSheetPreview();
+    if (addedToSheet > 0) scrollToSheetPreview();
+    if (files.length) showToast(`갤러리 사진 ${sheetPhotos.length}장 준비됐어요`);
+  });
+  clearSheetPhotosBtn.addEventListener('click', () => {
+    sheetPhotos.forEach(p => { if (p.url && p.url.startsWith('blob:')) { try { URL.revokeObjectURL(p.url); } catch (e) {} } });
+    sheetPhotos = [];
+    sheetOffsets = {};
+    sheetCaptions = {};
+    sheetSelIdx = -1;
+    sheetPage = 0;
+    sheetCaptionThumbKey = '';
+    sheetCaptionInput.value = '';
+    unfixSheetCaptionDock();
+    // 보드판 photos는 건드리지 않고, 사진 대지가 비었다는 상태를 IndexedDB draft에 즉시 반영한다
+    if (photos.length) saveDraftNow();
+    else clearDraftNow();
+    refreshSheetUI();
+    renderPreview();
+    refreshSheetPreview();
+  });
+
+  function syncSheetZoomPanel() {
+    // 확대·축소 줄은 접기/펼치기 없이 항상 기본 노출된다
+    sheetZoomPanel.style.display = 'flex';
+  }
+  function refreshSheetPreview() {
+    if (!sheetPhotos.length) {
+      sheetPreviewCanvas.style.display = 'none';
+      sheetPageNav.style.display = 'none';
+      sheetZoomBar.style.display = 'none';
+      if (sheetEmptyNote) sheetEmptyNote.style.display = 'block';
+      unfixSheetCaptionDock();
+      saveSheetBtn.disabled = true;
+      shareSheetBtn.disabled = true;
+      return;
+    }
+    if (sheetEmptyNote) sheetEmptyNote.style.display = 'none';
+    saveSheetBtn.disabled = false;
+    shareSheetBtn.disabled = false;
+    if (sheetSelIdx >= sheetPhotos.length) sheetSelIdx = -1;
+    const pages = renderSheetCanvases();
+    if (!pages.length) {
+      sheetPreviewCanvas.style.display = 'none';
+      sheetPageNav.style.display = 'none';
+      sheetZoomBar.style.display = 'none';
+      if (sheetEmptyNote) sheetEmptyNote.style.display = 'block';
+      return;
+    }
+    sheetPage = Math.max(0, Math.min(sheetPage, pages.length - 1));
+    sheetPreviewCanvas.width = pages[sheetPage].width;
+    sheetPreviewCanvas.height = pages[sheetPage].height;
+    const pctx = sheetPreviewCanvas.getContext('2d');
+    pctx.drawImage(pages[sheetPage], 0, 0);
+    if (sheetSelIdx >= sheetPage * lastSheetGeom.per && sheetSelIdx < (sheetPage + 1) * lastSheetGeom.per) {
+      const g = lastSheetGeom;
+      const local = sheetSelIdx - sheetPage * g.per;
+      const col = local % g.cols, row = Math.floor(local / g.cols);
+      const pg = g.pageGeoms && g.pageGeoms[sheetPage];
+      const ry = pg && pg.rowTops[row] !== undefined ? pg.rowTops[row] : g.margin + g.titleH + row * (g.cellH + g.gap);
+      const rh = pg && pg.rowHeights[row] !== undefined ? pg.rowHeights[row] : g.cellH;
+      pctx.strokeStyle = '#2563eb';
+      pctx.lineWidth = 10;
+      pctx.strokeRect(g.margin + col * (g.cellW + g.gap), ry, g.cellW, rh);
+    }
+    sheetZoomBar.style.display = sheetSelIdx >= 0 ? 'flex' : 'none';
+    if (sheetSelIdx < 0) unfixSheetCaptionDock();
+    if (sheetSelIdx >= 0) {
+      const src = getSheetSource();
+      const srcLen = src.length;
+      const cur = src[sheetSelIdx];
+      const thumbKey = 'g:' + (cur && cur.url ? cur.url : '');
+      if (sheetCaptionThumbKey !== thumbKey) {
+        sheetCaptionThumbKey = thumbKey;
+        if (cur && cur.img && cur.img.src) sheetCaptionThumb.src = cur.img.src;
+      }
+      sheetCaptionPos.textContent = `${sheetSelIdx + 1} / ${srcLen}번`;
+      sheetPrevPhotoBtn.disabled = sheetSelIdx <= 0;
+      sheetNextPhotoBtn.disabled = sheetSelIdx >= srcLen - 1;
+      const z = (sheetOffsets[sheetSelIdx] || {}).z || 1;
+      sheetZoomRange.value = Math.round(z * 100);
+      sheetZoomVal.textContent = Math.round(z * 100) + '%';
+      sheetSelLabel.textContent = `${sheetSelIdx + 1}번 사진`;
+      sheetMovePrevBtn.disabled = sheetSelIdx <= 0;
+      sheetMoveNextBtn.disabled = sheetSelIdx >= srcLen - 1;
+      const cap = sheetCaptions[sheetSelIdx] || '';
+      if (sheetCaptionInput.value !== cap) sheetCaptionInput.value = cap;
+      syncCaptionTagButtons();
+      syncSheetZoomPanel();
+    }
+    sheetPreviewCanvas.style.display = 'block';
+    sheetPageNav.style.display = pages.length > 1 ? 'flex' : 'none';
+    sheetPageLabel.textContent = `${sheetPage + 1} / ${pages.length}`;
+  }
+  sheetPrevPageBtn.addEventListener('click', () => { if (sheetPage > 0) { sheetPage--; refreshSheetPreview(); } });
+  sheetNextPageBtn.addEventListener('click', () => { sheetPage++; refreshSheetPreview(); });
+  function setSheetZoom(z) {
+    if (sheetSelIdx < 0) return;
+    const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[sheetSelIdx] || {}) };
+    o.z = Math.max(0.2, Math.min(4, z));
+    sheetOffsets[sheetSelIdx] = o;
+    scheduleDraftSave();
+    refreshSheetPreview();
+  }
+  sheetZoomRange.addEventListener('input', () => setSheetZoom(Number(sheetZoomRange.value) / 100));
+  sheetZoomOutBtn.addEventListener('click', () => setSheetZoom(((sheetOffsets[sheetSelIdx] || {}).z || 1) * 0.85));
+  sheetZoomInBtn.addEventListener('click', () => setSheetZoom(((sheetOffsets[sheetSelIdx] || {}).z || 1) * 1.18));
+  // 사진 맞춤은 항상 '칸에 꽉 채우기'로 시작한다 (예전에 '사진 전체 보이기'로 저장된 값이 남아 있어도 무시)
+  localStorage.removeItem('mb_sheet_fit');
+  sheetFitSel.value = 'cover';
+  sheetFitSel.addEventListener('change', () => {
+    refreshSheetPreview();
+  });
+  sheetLayoutSel.addEventListener('change', refreshSheetPreview);
+  sheetPaperSel.value = localStorage.getItem('mb_sheet_paper') || 'A4';
+  sheetOrientSel.value = localStorage.getItem('mb_sheet_orient') || 'portrait';
+  sheetPaperSel.addEventListener('change', () => { localStorage.setItem('mb_sheet_paper', sheetPaperSel.value); refreshSheetPreview(); });
+  sheetOrientSel.addEventListener('change', () => { localStorage.setItem('mb_sheet_orient', sheetOrientSel.value); refreshSheetPreview(); });
+  // 저장 형식도 마지막 선택값 기억 (기본 pdf)
+  try {
+    const savedSaveFmt = localStorage.getItem('mb_sheet_save_format');
+    if (savedSaveFmt === 'pdf' || savedSaveFmt === 'img' || savedSaveFmt === 'xlsx') saveFormatSel.value = savedSaveFmt;
+  } catch (e) {}
+  saveFormatSel.addEventListener('change', () => {
+    try { localStorage.setItem('mb_sheet_save_format', saveFormatSel.value); } catch (e) {}
+  });
+  sheetTitleInput.addEventListener('input', refreshSheetPreview);
+
+  // 최근 쓴 제목 3~4개 자동 기억 칩 (localStorage: mb_recent_sheet_titles, 최신순·중복 없음)
+  const SHEET_RECENT_TITLES_KEY = 'mb_recent_sheet_titles';
+  function loadRecentSheetTitles() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(SHEET_RECENT_TITLES_KEY) || '[]');
+      return Array.isArray(arr) ? arr.filter(t => typeof t === 'string' && t.trim()).slice(0, 4) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function renderRecentTitleChips() {
+    const list = loadRecentSheetTitles();
+    recentTitleChips.innerHTML = '';
+    if (!list.length) {
+      recentTitleChips.style.display = 'none';
+      return;
+    }
+    recentTitleChips.style.display = 'flex';
+    list.forEach(t => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'recent-title-chip';
+      b.title = t;
+      b.textContent = t.replace(/\s*\n\s*/g, ' ');
+      b.addEventListener('click', () => {
+        sheetTitleInput.value = t;
+        try { localStorage.setItem('mb_sheet_title', t); } catch (e) {}
+        rememberSheetTitle(t);
+        refreshSheetPreview();
+      });
+      recentTitleChips.appendChild(b);
+    });
+  }
+  function rememberSheetTitle(raw, deferRender) {
+    const t = String(raw || '').trim();
+    if (!t) return;
+    const list = loadRecentSheetTitles().filter(x => x !== t);
+    list.unshift(t);
+    try { localStorage.setItem(SHEET_RECENT_TITLES_KEY, JSON.stringify(list.slice(0, 4))); } catch (e) {}
+    if (deferRender) setTimeout(renderRecentTitleChips, 220);
+    else renderRecentTitleChips();
+  }
+  // 포커스가 빠지는 순간 칩을 곧바로 다시 그리면, 제목 입력 중 칩을 누를 때 blur로 칩 위치가 바뀌어 클릭이 어긋난다 → 저장은 바로, 칩 그림만 잠시 뒤 반영
+  sheetTitleInput.addEventListener('blur', () => {
+    rememberSheetTitle(sheetTitleInput.value, true);
+  });
+  renderRecentTitleChips();
+
+  function showTab(which) {
+    const sheet = which === 'sheet';
+    boardTab.style.display = sheet ? 'none' : '';
+    sheetTab.style.display = sheet ? '' : 'none';
+    tabBoardBtn.classList.toggle('btn-primary', !sheet);
+    tabSheetBtn.classList.toggle('btn-primary', sheet);
+    tabBoardBtn.setAttribute('aria-selected', String(!sheet));
+    tabSheetBtn.setAttribute('aria-selected', String(sheet));
+    if (!sheet) { sheetDockHoldFocus = false; unfixSheetCaptionDock(); }
+    if (sheet) refreshSheetPreview();
+  }
+  tabBoardBtn.addEventListener('click', () => showTab('board'));
+  tabSheetBtn.addEventListener('click', () => showTab('sheet'));
+
+  // 미리보기에서 사진 끌어서 잘리는 위치 맞추기 (첫 장 기준)
+  sheetPreviewCanvas.style.touchAction = 'none';
+  sheetPreviewCanvas.style.cursor = 'grab';
+  let sheetDrag = null;
+  const sheetPointers = new Map();
+  function sheetCellAt(e) {
+    if (!lastSheetGeom) return null;
+    const g = lastSheetGeom;
+    const rect = sheetPreviewCanvas.getBoundingClientRect();
+    const cx = (e.clientX - rect.left) / rect.width * g.W;
+    const cy = (e.clientY - rect.top) / rect.height * g.H;
+    const col = Math.floor((cx - g.margin) / (g.cellW + g.gap));
+    const pg = g.pageGeoms && g.pageGeoms[sheetPage];
+    if (col < 0 || col >= g.cols || !pg) return null;
+    let row = -1;
+    for (let r = 0; r < pg.rowTops.length; r++) {
+      const top = pg.rowTops[r];
+      const bottom = top + pg.rowHeights[r] + (pg.rowHasCaption[r] ? g.captionH : 0);
+      if (cy >= top && cy < bottom) { row = r; break; }
+    }
+    if (row < 0) return null;
+    const idx = sheetPage * g.per + row * g.cols + col;
+    const source = getSheetSource();
+    if (idx >= source.length) return null;
+    return { idx, rect, row, col };
+  }
+  function sheetImgSize(idx) {
+    const source = getSheetSource();
+    const p = source[idx];
+    return [p.img.naturalWidth, p.img.naturalHeight];
+  }
+  sheetPreviewCanvas.addEventListener('pointerdown', (e) => {
+    let hit = sheetCellAt(e);
+    if (!hit && sheetDrag && sheetPointers.size === 1) {
+      // 두 번째 손가락은 칸 밖이어도 핀치로 인식
+      hit = { idx: sheetDrag.idx, rect: sheetPreviewCanvas.getBoundingClientRect() };
+    }
+    if (!hit) return;
+    sheetSelIdx = hit.idx;
+    refreshSheetPreview(); // 탭한 사진이 바로 선택 표시되고 하단 조절 바(설명·순서·줌)가 열린다
+    sheetPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    sheetPreviewCanvas.setPointerCapture(e.pointerId);
+    const g = lastSheetGeom;
+    const pg = g.pageGeoms && g.pageGeoms[sheetPage];
+    const ch = (pg && hit.row !== undefined && pg.rowHeights[hit.row] !== undefined) ? pg.rowHeights[hit.row] : g.cellH;
+    const [iw, ih] = sheetImgSize(hit.idx);
+    const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[hit.idx] || {}) };
+    if (sheetPointers.size === 2) {
+      const pts = [...sheetPointers.values()];
+      const startDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      // 두 손가락이 거의 같은 자리에서 눌린(20px 미만) 경우는 멀티터치 오작동으로 보고 핀치 줌을 시작하지 않는다
+      sheetDrag = { mode: 'pinch', idx: hit.idx, orig: o, startDist, pinchDisabled: startDist < 20 };
+    } else {
+      const baseScale = sheetFitSel.value === 'cover' ? Math.max(g.cellW / iw, ch / ih) : Math.min(g.cellW / iw, ch / ih);
+      const scale = baseScale * (o.z || 1);
+      sheetDrag = {
+        mode: 'drag', idx: hit.idx, startX: e.clientX, startY: e.clientY,
+        rectW: hit.rect.width, rectH: hit.rect.height, orig: o,
+        // 칸-사진 크기 차이(캔버스 px). 음수면 사진이 칸보다 커서 잘리는 상태
+        diffX: g.cellW - iw * scale, diffY: ch - ih * scale
+      };
+    }
+    sheetPreviewCanvas.style.cursor = 'grabbing';
+  });
+  sheetPreviewCanvas.addEventListener('pointermove', (e) => {
+    if (!sheetDrag || !lastSheetGeom) return;
+    if (sheetPointers.has(e.pointerId)) sheetPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const g = lastSheetGeom;
+    if (sheetDrag.mode === 'pinch' && sheetPointers.size >= 2) {
+      // 시작 간격이 너무 좁았던 핀치는 무시해 갑자기 최소 배율(20%)로 떨어지는 현상을 막는다
+      if (sheetDrag.pinchDisabled || !(sheetDrag.startDist >= 20)) return;
+      const pts = [...sheetPointers.values()];
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      const z = Math.max(0.2, Math.min(4, (sheetDrag.orig.z || 1) * dist / Math.max(1, sheetDrag.startDist)));
+      sheetOffsets[sheetDrag.idx] = { ...sheetDrag.orig, z };
+      refreshSheetPreview();
+      return;
+    }
+    if (sheetDrag.mode !== 'drag') return;
+    const dxCanvas = (e.clientX - sheetDrag.startX) / sheetDrag.rectW * g.W;
+    const dyCanvas = (e.clientY - sheetDrag.startY) / sheetDrag.rectH * g.H;
+    const o = { ...sheetDrag.orig };
+    if (Math.abs(sheetDrag.diffX) > 1) o.x = Math.max(0, Math.min(1, sheetDrag.orig.x + dxCanvas / sheetDrag.diffX));
+    if (Math.abs(sheetDrag.diffY) > 1) o.y = Math.max(0, Math.min(1, sheetDrag.orig.y + dyCanvas / sheetDrag.diffY));
+    sheetOffsets[sheetDrag.idx] = o;
+    refreshSheetPreview();
+  });
+  const endSheetDrag = (e) => {
+    sheetPointers.delete(e.pointerId);
+    if (sheetPointers.size === 0) { sheetDrag = null; sheetPreviewCanvas.style.cursor = 'grab'; scheduleDraftSave(); }
+  };
+  sheetPreviewCanvas.addEventListener('pointerup', endSheetDrag);
+  sheetPreviewCanvas.addEventListener('pointercancel', endSheetDrag);
+  sheetPreviewCanvas.addEventListener('dblclick', (e) => {
+    const hit = sheetCellAt(e);
+    if (!hit) return;
+    delete sheetOffsets[hit.idx];
+    scheduleDraftSave();
+    refreshSheetPreview();
+  });
+  sheetPreviewCanvas.addEventListener('wheel', (e) => {
+    const hit = sheetCellAt(e);
+    if (!hit) return;
+    e.preventDefault();
+    const o = { x: 0.5, y: 0.5, z: 1, ...(sheetOffsets[hit.idx] || {}) };
+    o.z = Math.max(0.2, Math.min(4, (o.z || 1) * (e.deltaY < 0 ? 1.1 : 0.9)));
+    sheetOffsets[hit.idx] = o;
+    scheduleDraftSave();
+    refreshSheetPreview();
+  }, { passive: false });
+
+  shareSheetBtn.addEventListener('click', async () => {
+    if (!sheetPhotos.length) return;
+    rememberSheetTitle(sheetTitleInput.value);
+    const fmt = shareFormatSel.value;
+    let file;
+    if (fmt === 'xlsx') {
+      const blob = buildSheetXlsxBlob();
+      if (!blob) return;
+      file = new File([blob], `${sheetBaseName()}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    } else if (fmt === 'img') {
+      const pages = renderSheetCanvases();
+      const blob = await new Promise(res => pages[sheetPage].toBlob(res, 'image/jpeg', 0.92));
+      file = new File([blob], `${sheetBaseName()}.jpg`, { type: 'image/jpeg' });
+    } else {
+      const pages = renderSheetCanvases();
+      const blob = canvasesToPdfBlob(pages);
+      file = new File([blob], `${sheetBaseName()}.pdf`, { type: 'application/pdf' });
+    }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: sheetBaseName() }); } catch (e) {}
+    } else {
+      const url = URL.createObjectURL(file);
+      triggerDownloadUrl(url, file.name);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast('공유가 안 되는 환경이라 파일로 저장했어요');
+    }
+  });
+
+  function saveSheetPdf() {
+    if (!sheetPhotos.length) return;
+    rememberSheetTitle(sheetTitleInput.value);
+    const pages = renderSheetCanvases();
+    const blob = canvasesToPdfBlob(pages);
+    const url = URL.createObjectURL(blob);
+    triggerDownloadUrl(url, `${sheetBaseName()}.pdf`);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast(`${sheetPaperSel.value} ${pages.length}장 PDF를 저장했어요`);
+  }
+
+  async function saveSheetImg() {
+    if (!sheetPhotos.length) return;
+    rememberSheetTitle(sheetTitleInput.value);
+    const pages = renderSheetCanvases();
+    for (let i = 0; i < pages.length; i++) {
+      const suffix = pages.length > 1 ? `_${i + 1}` : '';
+      triggerDownloadUrl(pages[i].toDataURL('image/jpeg', 0.92), `${sheetBaseName()}${suffix}.jpg`);
+      await new Promise(r => setTimeout(r, 320));
+    }
+    showToast(`${sheetPaperSel.value} ${pages.length}장 사진을 저장했어요`);
+  }
+
+  // ===== 엑셀(.xlsx) 저장: 사진들을 칸에 넣어 편집 가능한 파일로 =====
+  function crc32(bytes) {
+    let table = crc32.table;
+    if (!table) {
+      table = crc32.table = new Int32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+        table[n] = c;
+      }
+    }
+    let crc = -1;
+    for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ table[(crc ^ bytes[i]) & 0xFF];
+    return (crc ^ -1) >>> 0;
+  }
+  function zipStore(files) { // files: [{name, bytes}]
+    const enc = new TextEncoder();
+    const parts = [], central = [];
+    let pos = 0;
+    const u16 = v => new Uint8Array([v & 255, (v >> 8) & 255]);
+    const u32 = v => new Uint8Array([v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255]);
+    for (const f of files) {
+      const nameBytes = enc.encode(f.name);
+      const crc = crc32(f.bytes);
+      const local = [u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0), u32(crc), u32(f.bytes.length), u32(f.bytes.length), u16(nameBytes.length), u16(0), nameBytes, f.bytes];
+      const localLen = local.reduce((s, p) => s + p.length, 0);
+      central.push([u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0), u32(crc), u32(f.bytes.length), u32(f.bytes.length), u16(nameBytes.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(pos), nameBytes]);
+      parts.push(...local);
+      pos += localLen;
+    }
+    const centralStart = pos;
+    let centralLen = 0;
+    for (const c of central) { parts.push(...c); centralLen += c.reduce((s, p) => s + p.length, 0); }
+    parts.push(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(centralLen), u32(centralStart), u16(0));
+    return new Blob(parts, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function canvasJpegBytes(c, q = 0.9) {
+    const b64 = c.toDataURL('image/jpeg', q).split(',')[1];
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  function escXml(s) { return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function buildSheetXlsxBlob() {
+    if (!sheetPhotos.length) return null;
+    renderSheetCanvases(); // lastSheetGeom 갱신
+    const g = lastSheetGeom;
+    const source = getSheetSource();
+    // 줄바꿈 제목은 엑셀에서도 줄마다 한 행씩(셀 안 줄바꿈 대신) 나눠 넣어 XML·표시가 깨지지 않게 한다
+    const xlsxTitleLines = sheetTitleInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const enc = new TextEncoder();
+    // 행에 설명이 있는 사진은 사진 대지 미리보기와 같이 칸 높이가 captionH만큼 줄어든 비율로 자른다
+    const rowHasCaptionFor = (pageStart, row) => {
+      for (let col = 0; col < g.cols; col++) {
+        const i = pageStart + row * g.cols + col;
+        if (i >= source.length) break;
+        if (getSheetCaption(i)) return true;
+      }
+      return false;
+    };
+    // 사진 한 장씩 칸 비율로 잘라 이미지로
+    const cellPxW = 760;
+    const media = source.map((p, idx) => {
+      const pageStart = Math.floor(idx / g.per) * g.per;
+      const row = Math.floor((idx - pageStart) / g.cols);
+      const cellHpx = g.cellH - (rowHasCaptionFor(pageStart, row) ? g.captionH : 0);
+      const cellPxH = Math.round(760 * cellHpx / g.cellW);
+      const off = document.createElement('canvas');
+      off.width = p.img.naturalWidth; off.height = p.img.naturalHeight; off.getContext('2d').drawImage(p.img, 0, 0);
+      const c = document.createElement('canvas');
+      c.width = cellPxW; c.height = cellPxH;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cellPxW, cellPxH);
+      const o = sheetOffsets[idx] || { x: 0.5, y: 0.5, z: 1 };
+      const baseScale = sheetFitSel.value === 'cover'
+        ? Math.max(cellPxW / off.width, cellPxH / off.height)
+        : Math.min(cellPxW / off.width, cellPxH / off.height);
+      const scale = baseScale * (o.z || 1);
+      const dw = off.width * scale, dh = off.height * scale;
+      ctx.drawImage(off, (cellPxW - dw) * o.x, (cellPxH - dh) * o.y, dw, dh);
+      return canvasJpegBytes(c);
+    });
+    // 배치: 제목 1행 + 사진 행들 (페이지마다 반복)
+    const colLetters = 'ABCDEFGHIJ';
+    const imgWpx = 380, imgHpx = Math.round(380 * g.cellH / g.cellW);
+    const colWidth = Math.round(imgWpx / 7); // 엑셀 열 너비 단위 근사
+    const rowHeightPt = Math.round(imgHpx * 72 / 96);
+    let anchors = '', rowsXml = '', mergeCells = '', rowIdx = 0;
+    const titleRows = [];
+    for (let start = 0; start < source.length; start += g.per) {
+      for (const tl of xlsxTitleLines) {
+        titleRows.push(rowIdx);
+        rowsXml += `<row r="${rowIdx + 1}" ht="34" customHeight="1"><c r="A${rowIdx + 1}" t="inlineStr" s="1"><is><t xml:space="preserve">${escXml(tl)}</t></is></c></row>`;
+        // 1열 분할(1장·2분할)은 합칠 두 번째 열이 없으므로 mergeCell을 넣지 않는다(단일 셀 병합 A1:A1은 엑셀에서 깨진 파일로 잡힘)
+        if (g.cols > 1) mergeCells += `<mergeCell ref="A${rowIdx + 1}:${colLetters[g.cols - 1]}${rowIdx + 1}"/>`;
+        rowIdx++;
+      }
+      const chunk = Math.min(g.per, source.length - start);
+      const pageRows = Math.ceil(chunk / g.cols);
+      for (let r = 0; r < pageRows; r++) {
+        rowsXml += `<row r="${rowIdx + 1}" ht="${rowHeightPt}" customHeight="1"></row>`;
+        for (let col = 0; col < g.cols; col++) {
+          const i = start + r * g.cols + col;
+          if (i >= source.length) break;
+          const gapPx = 10;
+          const cx = Math.round((imgWpx - gapPx * 2) * 9525), cy = Math.round((imgHpx - gapPx * 2) * 9525);
+          anchors += `<xdr:oneCellAnchor><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>${gapPx * 9525}</xdr:colOff><xdr:row>${rowIdx}</xdr:row><xdr:rowOff>${gapPx * 9525}</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="사진${i + 1}"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${i + 1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
+        }
+        rowIdx++;
+        // 이 행의 사진 중 설명이 있으면 사진 아래 행에 해당 사진의 설명을 텍스트로 넣는다
+        const rowCaps = [];
+        let anyRowCap = false;
+        for (let col = 0; col < g.cols; col++) {
+          const i = start + r * g.cols + col;
+          const cap = i < source.length ? getSheetCaption(i) : '';
+          rowCaps.push(cap);
+          if (cap) anyRowCap = true;
+        }
+        if (anyRowCap) {
+          let capCells = '';
+          rowCaps.forEach((cap, col) => {
+            if (!cap) return;
+            capCells += `<c r="${colLetters[col]}${rowIdx + 1}" t="inlineStr"><is><t xml:space="preserve">${escXml(cap)}</t></is></c>`;
+          });
+          rowsXml += `<row r="${rowIdx + 1}" ht="24" customHeight="1">${capCells}</row>`;
+          rowIdx++;
+        }
+      }
+    }
+    const paperCodes = { A4: 9, A3: 8, B4: 12, Letter: 1 };
+    const colsXml = Array.from({ length: g.cols }, (_, i) => `<col min="${i + 1}" max="${i + 1}" width="${colWidth}" customWidth="1"/>`).join('');
+    const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"/></sheetViews><cols>${colsXml}</cols><sheetData>${rowsXml}</sheetData>${mergeCells ? `<mergeCells>${mergeCells}</mergeCells>` : ''}<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="${paperCodes[sheetPaperSel.value] || 9}" orientation="${sheetOrientSel.value}" fitToWidth="1" fitToHeight="0"/><drawing r:id="rId1"/></worksheet>`;
+    const drawingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${anchors}</xdr:wsDr>`;
+    const drawingRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${media.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${i + 1}.jpg"/>`).join('')}</Relationships>`;
+    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
+    const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+    const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="사진" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+    const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+    const sheetRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`;
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="18"/><name val="맑은 고딕"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs></styleSheet>`;
+    const files = [
+      { name: '[Content_Types].xml', bytes: enc.encode(contentTypes) },
+      { name: '_rels/.rels', bytes: enc.encode(rootRels) },
+      { name: 'xl/workbook.xml', bytes: enc.encode(workbook) },
+      { name: 'xl/_rels/workbook.xml.rels', bytes: enc.encode(workbookRels) },
+      { name: 'xl/worksheets/sheet1.xml', bytes: enc.encode(sheetXml) },
+      { name: 'xl/worksheets/_rels/sheet1.xml.rels', bytes: enc.encode(sheetRels) },
+      { name: 'xl/styles.xml', bytes: enc.encode(stylesXml) },
+      { name: 'xl/drawings/drawing1.xml', bytes: enc.encode(drawingXml) },
+      { name: 'xl/drawings/_rels/drawing1.xml.rels', bytes: enc.encode(drawingRels) },
+      ...media.map((b, i) => ({ name: `xl/media/image${i + 1}.jpg`, bytes: b }))
+    ];
+    return zipStore(files);
+  }
+  function saveSheetXlsx() {
+    const blob = buildSheetXlsxBlob();
+    if (!blob) return;
+    rememberSheetTitle(sheetTitleInput.value);
+    const url = URL.createObjectURL(blob);
+    triggerDownloadUrl(url, `${sheetBaseName()}.xlsx`);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast('엑셀 파일을 저장했어요');
+  }
+
+  // 저장하기 버튼 하나로 선택한 형식(pdf/img/xlsx)에 따라 저장
+  saveSheetBtn.addEventListener('click', () => {
+    const fmt = saveFormatSel.value;
+    if (fmt === 'xlsx') saveSheetXlsx();
+    else if (fmt === 'img') saveSheetImg();
+    else saveSheetPdf();
+  });
+
+  syncOptUI();
+  renderRowsEditor();
+  renderPreview();
+  // 페이지를 다시 열면 IndexedDB에 임시저장해 둔 작업(사진·보드 내용·사진 대지 상태)을 자동 복구한다
+  restoreDraft();
+})();
+
+// PWA 서비스 워커 등록 (오프라인 지하주차장에서도 앱처럼 열림)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    const hadController = !!navigator.serviceWorker.controller;
+    let swapping = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // 새 버전이 처음 적용될 때, 아직 사진을 올리지 않은 상태라면 한 번만 새로고침
+      if (swapping || !hadController) return;
+      swapping = true;
+      try {
+        const n = Number(sessionStorage.getItem('mb_sw_reload') || 0);
+        if (n >= 2) return;
+        sessionStorage.setItem('mb_sw_reload', String(n + 1));
+      } catch (e) {
+        return;
+      }
+      if (document.querySelectorAll('.thumb-item').length === 0) location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      if (reg && reg.update) reg.update().catch(() => {});
+    }).catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

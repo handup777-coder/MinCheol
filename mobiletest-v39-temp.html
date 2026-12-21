@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>v39/v40 layout test wrapper (temp)</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #222; overflow: hidden; }
+  #f { display: block; position: absolute; left: 0; top: 0; border: 0; background: #fff; }
+</style>
+</head>
+<body>
+<iframe id="f" title="app"></iframe>
+<script>
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const W = Number(qs.get('w')) || 1280;
+  const H = Number(qs.get('h')) || 800;
+  const src = qs.get('src') || './index.html?v40check';
+  const f = document.getElementById('f');
+  f.style.width = W + 'px';
+  f.style.height = H + 'px';
+  f.src = src;
+})();
+</script>
+</body>
+</html>
