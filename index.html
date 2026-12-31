@@ -2428,6 +2428,12 @@
       const b = el.querySelector('.thumb-idx');
       if (b) b.textContent = n;
     });
+    // 손가락을 따라다니는 썸네일의 순번 배지도 놓일 자리에 맞춰 같이 바뀐다
+    if (d.ghost) {
+      const gb = d.ghost.querySelector('.thumb-idx');
+      const sb = d.source.querySelector('.thumb-idx');
+      if (gb && sb) gb.textContent = sb.textContent;
+    }
   }
 
   function onThumbTouchMove(e) {
