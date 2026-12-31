@@ -324,6 +324,21 @@
       document.title = 'HOLD';
       return;
     }
+    if (mode === 'before') {
+      const held = snap();
+      T('HELD_BEFORE', held);
+      out.textContent = JSON.stringify({ held }, null, 1);
+      document.title = 'HOLD';
+      return;
+    }
+    if (mode === 'after' || mode === 'pcafter') {
+      await sleep(500);
+      const dr = mode === 'after' ? await touchDrag(0, centerX(2)) : await mouseDrag(0, centerX(2));
+      T('HELD_AFTER', dr.after);
+      out.textContent = JSON.stringify({ after: dr.after }, null, 1);
+      document.title = 'HOLD';
+      return;
+    }
 
     const result = { ok: true, viewport: W + 'x' + H, mode, log: [], errors };
 
