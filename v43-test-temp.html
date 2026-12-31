@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<title>v43 test harness</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #111; }
+  #wrap { position: relative; width: 100%; }
+  iframe { display: block; border: 0; background: #fff; }
+  #out { position: fixed; left: 1310px; top: 0; width: 600px; max-height: 940px; overflow: auto; color: #0f0; background: #000; font: 12px monospace; white-space: pre-wrap; padding: 8px; box-sizing: border-box; }
+  body.shot #out { left: 800px; width: 470px; }
+  body.shot390 #out { left: 400px; width: 870px; }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<pre id="out">starting…</pre>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const W = Number(q.get('w') || 1280), H = Number(q.get('h') || 800);
+  const mode = q.get('mode') || 'full';
+  if (W <= 430) document.body.classList.add('shot390');
+  const frame = document.createElement('iframe');
+  frame.width = W; frame.height = H;
+  document.getElementById('wrap').appendChild(frame);
+  const out = document.getElementById('out');
+  const log = [];
+  const errors = [];
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const T = (name, val) => { log.push(name + ' = ' + JSON.stringify(val)); };
+  const NAMES = ['A.jpg', 'B.jpg', 'C.jpg', 'D.jpg'];
+  const COLORS = ['#c0392b', '#27ae60', '#2980b9', '#8e44ad'];
+
+  let win = null, doc = null;
+  const onceLoad = () => new Promise(res => frame.addEventListener('load', res, { once: true }));
+
+  // 서로 구분되는 테스트 사진 4장 만들기 (색 + 큰 글자)
+  function makeDataUrls() {
+    return COLORS.map((col, i) => {
+      const c = document.createElement('canvas');
+      c.width = 480; c.height = 360;
+      const g = c.getContext('2d');
+      g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 200px sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(NAMES[i][0], c.width / 2, c.height / 2);
+      return c.toDataURL('image/jpeg', 0.85);
+    });
+  }
+  const dataUrls = makeDataUrls();
+
+  const labelOfSrc = (src) => {
+    const i = dataUrls.indexOf(src);
+    return i >= 0 ? NAMES[i][0] : '?';
+  };
+  const getThumbs = () => Array.from(doc.querySelectorAll('#thumbStrip .thumb-item'));
+  const readRows = () => Array.from(doc.querySelectorAll('#rowsList .board-row')).map(r => {
+    const l = r.querySelector('.label-inp');
+    const v = r.querySelector('textarea');
+    return (l ? l.value : '?') + '=' + (v ? v.value : '?');
+  });
+  const readThumbs = () => getThumbs().map(el => ({
+    label: labelOfSrc(el.querySelector('img').src),
+    badge: el.querySelector('.thumb-idx').textContent,
+    active: el.classList.contains('active')
+  }));
+  const readOrder = () => readThumbs().map(t => t.label);
+  const activeThumbLabel = () => {
+    const a = getThumbs().find(el => el.classList.contains('active'));
+    return a ? labelOfSrc(a.querySelector('img').src) : null;
+  };
+  const previewRedPixels = () => {
+    const cv = doc.getElementById('previewCanvas');
+    const cw = cv.width, ch = cv.height;
+    const img = cv.getContext('2d').getImageData(0, 0, cw, ch).data;
+    let n = 0;
+    for (let i = 0; i < img.length; i += 4) {
+      if (img[i] > 180 && img[i + 1] < 120 && img[i + 2] < 120) n++;
+    }
+    return n;
+  };
+  const previewCenterColor = () => {
+    const cv = doc.getElementById('previewCanvas');
+    const cw = cv.width, ch = cv.height;
+    const d = cv.getContext('2d').getImageData(Math.floor(cw * 0.5), Math.floor(ch * 0.35), 1, 1).data;
+    return [d[0], d[1], d[2]];
+  };
+  const snap = () => ({
+    order: readOrder(),
+    thumbs: readThumbs(),
+    activeThumb: activeThumbLabel(),
+    activeName: doc.getElementById('currentFileName').textContent,
+    indexLabel: doc.getElementById('photoIndexLabel').textContent,
+    rows: readRows(),
+    count: getThumbs().length,
+    hint: getComputedStyle(doc.getElementById('thumbHint')).display !== 'none',
+    dragSrc: doc.querySelectorAll('.thumb-item.drag-source').length,
+    ghost: doc.querySelectorAll('.thumb-ghost').length
+  });
+
+  function ev(type, x, y, pointerType, pointerId, extra) {
+    const down = type === 'pointerdown';
+    const up = type === 'pointerup' || type === 'pointercancel';
+    const o = Object.assign({
+      bubbles: true, cancelable: true, clientX: x, clientY: y,
+      pointerId: pointerId, pointerType: pointerType, isPrimary: true,
+      button: 0, buttons: down ? 1 : (up ? 0 : 1)
+    }, extra || {});
+    return new win.PointerEvent(type, o);
+  }
+  const fireOn = (target, type, x, y, pt, pid) => target.dispatchEvent(ev(type, x, y, pt, pid));
+
+  async function addPhotos(n) {
+    const dt = new win.DataTransfer();
+    for (let i = 0; i < n; i++) {
+      const res = await fetch(dataUrls[i]);
+      const blob = await res.blob();
+      dt.items.add(new win.File([blob], NAMES[i], { type: 'image/jpeg' }));
+    }
+    const input = doc.getElementById('fileInput');
+    input.files = dt.files;
+    input.dispatchEvent(new win.Event('change', { bubbles: true }));
+  }
+
+  async function clickThumb(i) {
+    const el = getThumbs()[i];
+    if (!el) throw new Error('no thumb ' + i);
+    el.click();
+    await sleep(120);
+  }
+
+  async function setRowValue(label, value) {
+    const rows = Array.from(doc.querySelectorAll('#rowsList .board-row'));
+    const r = rows.find(x => x.querySelector('.label-inp').value === label);
+    const ta = r.querySelector('textarea');
+    ta.value = value;
+    ta.dispatchEvent(new win.Event('input', { bubbles: true }));
+    await sleep(60);
+  }
+
+  // 터치 드래그: pointerdown → 260ms 유지 → pointermove 여러 번 → pointerup
+  async function touchDrag(fromIdx, targetX, opts = {}) {
+    const th = getThumbs()[fromIdx];
+    const r = th.getBoundingClientRect();
+    const sx = r.left + r.width / 2, sy = r.top + r.height / 2;
+    const pid = opts.pointerId || 21;
+    const hold = opts.hold === undefined ? 260 : opts.hold;
+    fireOn(th, 'pointerdown', sx, sy, 'touch', pid);
+    const early = { dragSrc: doc.querySelectorAll('.thumb-item.drag-source').length, ghost: doc.querySelectorAll('.thumb-ghost').length };
+    await sleep(hold);
+    const mid = {
+      dragSrc: doc.querySelectorAll('.thumb-item.drag-source').length,
+      ghost: doc.querySelectorAll('.thumb-ghost').length,
+      bodyClass: doc.body.classList.contains('thumb-reordering'),
+      stripClass: doc.getElementById('thumbStrip').classList.contains('is-reordering'),
+      ghostTransform: (doc.querySelector('.thumb-ghost') || { style: {} }).style.transform || null,
+      ghostHasImg: !!doc.querySelector('.thumb-ghost img'),
+      thumbs: readThumbs(),
+      dragSrcLabel: (() => { const s = doc.querySelector('.thumb-item.drag-source'); return s ? labelOfSrc(s.querySelector('img').src) : null; })()
+    };
+    const steps = 8;
+    for (let i = 1; i <= steps; i++) {
+      const x = sx + (targetX - sx) * i / steps;
+      fireOn(doc, 'pointermove', x, sy, 'touch', pid);
+      await sleep(25);
+    }
+    const during = {
+      order: readOrder(),
+      thumbs: readThumbs(),
+      ghostTransform2: (doc.querySelector('.thumb-ghost') || { style: {} }).style.transform || null,
+      dragSrcLabel: (() => { const s = doc.querySelector('.thumb-item.drag-source'); return s ? labelOfSrc(s.querySelector('img').src) : null; })()
+    };
+    fireOn(doc, 'pointerup', targetX, sy, 'touch', pid);
+    await sleep(120);
+    const after = snap();
+    after.ghostAfter = doc.querySelectorAll('.thumb-ghost').length;
+    after.dragSrcAfter = doc.querySelectorAll('.thumb-item.drag-source').length;
+    after.bodyClassAfter = doc.body.classList.contains('thumb-reordering');
+    return { early, mid, during, after };
+  }
+
+  // 마우스 드래그: pointerdown → 8px 움직여 즉시 활성 → 대상까지 이동 → pointerup
+  async function mouseDrag(fromIdx, targetX, opts = {}) {
+    const th = getThumbs()[fromIdx];
+    const r = th.getBoundingClientRect();
+    const sx = r.left + r.width / 2, sy = r.top + r.height / 2;
+    const pid = opts.pointerId || 41;
+    fireOn(th, 'pointerdown', sx, sy, 'mouse', pid);
+    const before = { dragSrc: doc.querySelectorAll('.thumb-item.drag-source').length, ghost: doc.querySelectorAll('.thumb-ghost').length };
+    fireOn(doc, 'pointermove', sx + 12, sy, 'mouse', pid);
+    await sleep(40);
+    const mid = {
+      dragSrc: doc.querySelectorAll('.thumb-item.drag-source').length,
+      ghost: doc.querySelectorAll('.thumb-ghost').length,
+      bodyClass: doc.body.classList.contains('thumb-reordering'),
+      ghostTransform: (doc.querySelector('.thumb-ghost') || { style: {} }).style.transform || null
+    };
+    const steps = 8;
+    for (let i = 1; i <= steps; i++) {
+      const x = sx + 12 + (targetX - (sx + 12)) * i / steps;
+      fireOn(doc, 'pointermove', x, sy, 'mouse', pid);
+      await sleep(25);
+    }
+    const during = { order: readOrder(), thumbs: readThumbs() };
+    fireOn(doc, 'pointerup', targetX, sy, 'mouse', pid);
+    await sleep(120);
+    const after = snap();
+    after.ghostAfter = doc.querySelectorAll('.thumb-ghost').length;
+    after.bodyClassAfter = doc.body.classList.contains('thumb-reordering');
+    return { before, mid, during, after };
+  }
+
+  function centerX(i) {
+    const r = getThumbs()[i].getBoundingClientRect();
+    return r.left + r.width / 2;
+  }
+  function leftX(i) {
+    const r = getThumbs()[i].getBoundingClientRect();
+    return r.left + 3;
+  }
+
+  async function drawCircleOnActive() {
+    const btn = doc.querySelector('#drawBar .draw-btn[data-tool="circle"]');
+    btn.click();
+    await sleep(80);
+    const cv = doc.getElementById('previewCanvas');
+    cv.setPointerCapture = () => {};
+    const r = cv.getBoundingClientRect();
+    const x = r.left + r.width * 0.3, y = r.top + r.height * 0.35;
+    cv.dispatchEvent(ev('pointerdown', x, y, 'mouse', 71));
+    for (let i = 1; i <= 6; i++) cv.dispatchEvent(ev('pointermove', x + i * 8, y + i * 5, 'mouse', 71));
+    cv.dispatchEvent(ev('pointerup', x + 48, y + 30, 'mouse', 71));
+    await sleep(120);
+    doc.querySelector('#drawBar .draw-btn[data-tool="view"]').click();
+    await sleep(80);
+  }
+
+  function finish(result) {
+    out.textContent = JSON.stringify(result, null, 1);
+    document.title = result.ok ? 'DONE' : 'ERR';
+  }
+
+  frame.addEventListener('load', async () => {
+    try {
+      win = frame.contentWindow;
+      doc = frame.contentDocument;
+      win.addEventListener('error', (e) => errors.push(String(e.message || e.error)));
+    } catch (e) {}
+  });
+
+  try {
+    // 초기 로드
+    let p = onceLoad();
+    frame.src = './index.html?v43h=' + Date.now();
+    await p;
+    win = frame.contentWindow; doc = frame.contentDocument;
+    win.addEventListener('error', (e) => errors.push(String(e.message || e.error)));
+    await sleep(900);
+
+    // 이전 임시저장이 남아 있으면 복구→비우기
+    const banner = doc.getElementById('draftRestoreBanner');
+    if (banner && banner.classList.contains('show')) {
+      log.push('draft banner at start: resume + clear');
+      doc.getElementById('draftResumeBtn').click();
+      await sleep(1200);
+      doc.getElementById('clearPhotosBtn').click();
+      await sleep(500);
+    }
+    T('initial', { thumbs: getThumbs().length, thumbStripDisplay: getComputedStyle(doc.getElementById('thumbStrip')).display, hint: getComputedStyle(doc.getElementById('thumbHint')).display });
+
+    // ---- 테스트 사진 4장 추가 ----
+    await addPhotos(4);
+    await sleep(2000);
+    const s0 = snap();
+    const de0 = doc.documentElement;
+    s0.overflow = { docScrollW: de0.scrollWidth, docClientW: de0.clientWidth, overflowPx: de0.scrollWidth - de0.clientWidth, bodyScrollW: doc.body.scrollWidth, stripScrollW: doc.getElementById('thumbStrip').scrollWidth, stripClientW: doc.getElementById('thumbStrip').clientWidth };
+    s0.hintText = doc.getElementById('thumbHint').textContent;
+    T('afterAdd', s0);
+    const okAdd = s0.order.join('') === 'ABCD' && s0.count === 4 && s0.hint === true;
+
+    // ---- 사진별 내용(위치) 다르게: P1..P4 ----
+    doc.getElementById('modePerPhoto').click();
+    await sleep(120);
+    for (let i = 0; i < 4; i++) {
+      await clickThumb(i);
+      await setRowValue('위치', 'P' + (i + 1));
+    }
+    await clickThumb(1); // B를 선택 상태로
+    const s1 = snap();
+    T('afterPerPhotoRows', s1);
+
+    // ---- 사진 A(0번)에 빨간 동그라미 ----
+    await clickThumb(0);
+    await drawCircleOnActive();
+    const redA_before = previewRedPixels();
+    T('circleOnA', { redPixels: redA_before, active: activeThumbLabel() });
+    // B는 동그라미 없음 확인용
+    await clickThumb(1);
+    const redB_before = previewRedPixels();
+    T('noCircleOnB', { redPixels: redB_before });
+    await clickThumb(1); // 다시 B 선택 상태로 (activeIdx=1 고정)
+
+    if (mode === 'mid' || mode === 'pcshot') {
+      // 드래그 중 화면 캡처용: pointerdown → 길게 누르기 → 대상 위치까지 이동 → 그대로 정지
+      const isTouch = mode === 'mid';
+      const th = getThumbs()[0];
+      const r = th.getBoundingClientRect();
+      const sx = r.left + r.width / 2, sy = r.top + r.height / 2;
+      const tx = (centerX(1) + centerX(2)) / 2;
+      fireOn(th, 'pointerdown', sx, sy, isTouch ? 'touch' : 'mouse', 91);
+      if (isTouch) await sleep(260); else { fireOn(doc, 'pointermove', sx + 12, sy, 'mouse', 91); await sleep(60); }
+      for (let i = 1; i <= 8; i++) {
+        fireOn(doc, 'pointermove', sx + (tx - sx) * i / 8, sy, isTouch ? 'touch' : 'mouse', 91);
+        await sleep(30);
+      }
+      await sleep(150);
+      const held = snap();
+      held.midDragClass = doc.querySelectorAll('.thumb-item.drag-source').length;
+      T('HELD_MID_DRAG', held);
+      out.textContent = JSON.stringify({ held }, null, 1);
+      document.title = 'HOLD';
+      return;
+    }
+
+    const result = { ok: true, viewport: W + 'x' + H, mode, log: [], errors };
+
+    if (mode === 'pc') {
+      // ---- PC 마우스: 1번(A) → 3번 자리 ----
+      const drag1 = await mouseDrag(0, centerX(2));
+      T('mouseDragA_1to3', drag1);
+      result.log.push(...log); log.length = 0;
+      // 바뀐 순서 검증: B C A D
+      // ---- PC 마우스: 4번(D) → 1번 자리 ----
+      const drag2 = await mouseDrag(3, leftX(0));
+      T('mouseDragD_4to1', drag2);
+      // ---- 가로 넘침 ----
+      const de = doc.documentElement;
+      T('overflow', { docScrollW: de.scrollWidth, docClientW: de.clientWidth, bodyScrollW: doc.body.scrollWidth, overflowPx: de.scrollWidth - de.clientWidth, stripScrollW: doc.getElementById('thumbStrip').scrollWidth, stripClientW: doc.getElementById('thumbStrip').clientWidth });
+      T('hint', { visible: getComputedStyle(doc.getElementById('thumbHint')).display, text: doc.getElementById('thumbHint').textContent });
+      result.log.push(...log); log.length = 0;
+      result.errors = errors;
+      finish(result);
+      return;
+    }
+
+    // ================= 모바일 터치 (390x844) =================
+    // ---- 1) 길게 누르기 전에 움직이면 드래그 안 됨(스크롤) ----
+    {
+      const th = getThumbs()[0];
+      const r = th.getBoundingClientRect();
+      const sx = r.left + r.width / 2, sy = r.top + r.height / 2;
+      fireOn(th, 'pointerdown', sx, sy, 'touch', 31);
+      await sleep(30);
+      fireOn(doc, 'pointermove', sx + 110, sy, 'touch', 31);
+      await sleep(260);
+      const notActive = { dragSrc: doc.querySelectorAll('.thumb-item.drag-source').length, ghost: doc.querySelectorAll('.thumb-ghost').length };
+      fireOn(doc, 'pointerup', sx + 110, sy, 'touch', 31);
+      await sleep(100);
+      T('immediateMove_noDrag', { notActive, order: readOrder() });
+    }
+
+    // ---- 2) 터치 드래그: 1번(A) → 3번 자리 ----
+    const t1 = await touchDrag(0, centerX(2));
+    T('touchDragA_1to3', t1);
+
+    // ---- 3) 드래그 직후 click 억제 + 잠시 후 클릭은 정상 선택 ----
+    {
+      await sleep(60);
+      getThumbs()[2].click(); // 방금 드래그한 A 자리
+      await sleep(100);
+      const suppressed = { activeThumb: activeThumbLabel(), activeName: doc.getElementById('currentFileName').textContent };
+      await sleep(500);
+      getThumbs()[2].click();
+      await sleep(120);
+      const afterWait = { activeThumb: activeThumbLabel(), activeName: doc.getElementById('currentFileName').textContent, rows: readRows() };
+      T('clickSuppressAfterDrag', { suppressed, afterWait });
+      t1.suppressed = suppressed; t1.afterWait = afterWait;
+      // 선택 되돌리기: B(지금 0번) 선택
+      await sleep(500);
+      await clickThumb(0);
+      T('afterSelectB', { activeThumb: activeThumbLabel(), rows: readRows(), snap: snap() });
+    }
+
+    // ---- 4) 데이터 따라감 검증: 각 사진 선택 시 rows / 미리보기 색 / 동그라미 확인 ----
+    {
+      const orderNow = readOrder();
+      const dataCheck = [];
+      for (let i = 0; i < orderNow.length; i++) {
+        await clickThumb(i);
+        dataCheck.push({
+          idx: i, label: activeThumbLabel(), name: doc.getElementById('currentFileName').textContent,
+          rows: readRows(), redPx: previewRedPixels(), centerRGB: previewCenterColor()
+        });
+      }
+      T('dataFollowsPhoto', dataCheck);
+      t1.dataCheck = dataCheck;
+      await clickThumb(0);
+    }
+
+    // ---- 5) 터치 드래그: 4번(D) → 1번 자리 ----
+    await sleep(500);
+    const t2 = await touchDrag(3, leftX(0));
+    T('touchDragD_4to1', t2);
+
+    // ---- 6) 짧은 탭 = 선택 (pointerdown → 40ms → pointerup → click) ----
+    {
+      await sleep(500);
+      const th = getThumbs()[1];
+      const r = th.getBoundingClientRect();
+      const sx = r.left + r.width / 2, sy = r.top + r.height / 2;
+      fireOn(th, 'pointerdown', sx, sy, 'touch', 33);
+      await sleep(40);
+      fireOn(doc, 'pointerup', sx, sy, 'touch', 33);
+      await sleep(60);
+      getThumbs()[1].click();
+      await sleep(150);
+      const tap = { activeThumb: activeThumbLabel(), activeName: doc.getElementById('currentFileName').textContent, dragSrc: doc.querySelectorAll('.thumb-item.drag-source').length, ghost: doc.querySelectorAll('.thumb-ghost').length };
+      T('tapSelect', tap);
+      t2.tap = tap;
+    }
+
+    // ---- 7) × 삭제: 삭제 버튼 위에서는 드래그 시작 안 함 ----
+    {
+      await sleep(500);
+      const before = snap();
+      const del = getThumbs()[1].querySelector('.thumb-del');
+      const r = del.getBoundingClientRect();
+      fireOn(del, 'pointerdown', r.left + r.width / 2, r.top + r.height / 2, 'touch', 35);
+      await sleep(300);
+      const during = { dragSrc: doc.querySelectorAll('.thumb-item.drag-source').length, ghost: doc.querySelectorAll('.thumb-ghost').length, count: getThumbs().length };
+      fireOn(doc, 'pointerup', r.left + r.width / 2, r.top + r.height / 2, 'touch', 35);
+      del.click();
+      await sleep(250);
+      const after = snap();
+      T('deleteViaX', { before: { order: before.order, badges: before.thumbs.map(t => t.badge), active: before.activeThumb }, during, after: { order: after.order, badges: after.thumbs.map(t => t.badge), active: after.activeThumb, count: after.count } });
+      result.deleteInfo = { before: before.order, during, after: after.order, activeBefore: before.activeThumb, activeAfter: after.activeThumb };
+    }
+
+    // ---- 8) 임시저장: 잠시 기다렸다 새로고침 → 배너 → 이어서 하기 → 순서·데이터 유지 ----
+    {
+      const preReload = snap();
+      await sleep(1200);
+      const pl = onceLoad();
+      frame.src = './index.html?v43r=' + Date.now();
+      await pl;
+      win = frame.contentWindow; doc = frame.contentDocument;
+      win.addEventListener('error', (e) => errors.push(String(e.message || e.error)));
+      await sleep(1000);
+      const banner2 = doc.getElementById('draftRestoreBanner');
+      const bannerShown = !!(banner2 && banner2.classList.contains('show'));
+      const bannerText = doc.getElementById('draftRestoreText') ? doc.getElementById('draftRestoreText').textContent : '';
+      if (bannerShown) { doc.getElementById('draftResumeBtn').click(); await sleep(1500); }
+      const postReload = snap();
+      // 사진별 rows 확인
+      const perPhoto = [];
+      for (let i = 0; i < getThumbs().length; i++) {
+        await clickThumb(i);
+        perPhoto.push({ idx: i, label: activeThumbLabel(), name: doc.getElementById('currentFileName').textContent, rows: readRows(), redPx: previewRedPixels() });
+      }
+      T('draftRestore', { preOrder: preReload.order, preActive: preReload.activeThumb, preRows: preReload.rows, bannerShown, bannerText, postOrder: postReload.order, postActive: postReload.activeThumb, postBadges: postReload.thumbs.map(t => t.badge), perPhoto });
+      result.draft = { preOrder: preReload.order, preActive: preReload.activeThumb, bannerShown, postOrder: postReload.order, postActive: postReload.activeThumb, postBadges: postReload.thumbs.map(t => t.badge), perPhoto };
+    }
+
+    // ---- 9) 1장만 남겼을 때 드래그·안내문 안 돎, 0장일 때 ----
+    {
+      while (getThumbs().length > 1) {
+        getThumbs()[getThumbs().length - 1].querySelector('.thumb-del').click();
+        await sleep(150);
+      }
+      const oneSnap = snap();
+      const th = getThumbs()[0];
+      const r = th.getBoundingClientRect();
+      fireOn(th, 'pointerdown', r.left + r.width / 2, r.top + r.height / 2, 'touch', 37);
+      await sleep(300);
+      fireOn(doc, 'pointermove', r.left + r.width / 2 + 30, r.top + r.height / 2, 'touch', 37);
+      const oneDuring = { dragSrc: doc.querySelectorAll('.thumb-item.drag-source').length, ghost: doc.querySelectorAll('.thumb-ghost').length };
+      fireOn(doc, 'pointerup', r.left + r.width / 2 + 30, r.top + r.height / 2, 'touch', 37);
+      await sleep(100);
+      T('singlePhoto', { count: oneSnap.count, hint: oneSnap.hint, oneDuring });
+      doc.getElementById('clearPhotosBtn').click();
+      await sleep(300);
+      const zero = { count: getThumbs().length, stripDisplay: getComputedStyle(doc.getElementById('thumbStrip')).display, hint: getComputedStyle(doc.getElementById('thumbHint')).display };
+      T('zeroPhotos', zero);
+      result.single = { oneCount: oneSnap.count, oneHintVisible: oneSnap.hint, oneDuring, zero };
+    }
+
+    // ---- 10) 사진 대지 탭 영향 없음 + 가로 넘침 ----
+    {
+      const de = doc.documentElement;
+      const ov1 = { docScrollW: de.scrollWidth, docClientW: de.clientWidth, overflowPx: de.scrollWidth - de.clientWidth, bodyScrollW: doc.body.scrollWidth };
+      doc.getElementById('tabSheetBtn').click();
+      await sleep(400);
+      const st = doc.getElementById('sheetTab');
+      const ov2 = { sheetDisplay: getComputedStyle(st).display, sheetScrollW: st.scrollWidth, sheetClientW: st.clientWidth, docOverflowPx: de.scrollWidth - de.clientWidth };
+      doc.getElementById('tabBoardBtn').click();
+      await sleep(200);
+      const ov3 = { boardDisplay: getComputedStyle(doc.getElementById('boardTab')).display, docOverflowPx: de.scrollWidth - de.clientWidth };
+      T('tabsAndOverflow', { ov1, ov2, ov3 });
+      result.overflow = { ov1, ov2, ov3 };
+    }
+
+    result.log = log;
+    result.errors = errors;
+    // 판정 요약
+    result.summary = {
+      addOK: okAdd,
+      touchA_1to3: t1 && t1.after ? { order: t1.after.order, badges: t1.after.thumbs.map(x => x.badge), activeThumb: t1.after.activeThumb, midGhost: t1.mid.ghost, midDragSrc: t1.mid.dragSrc, midDragSrcLabel: t1.mid.dragSrcLabel, duringOrder: t1.during.order } : null,
+      touchD_4to1: t2 && t2.after ? { order: t2.after.order, badges: t2.after.thumbs.map(x => x.badge), activeThumb: t2.after.activeThumb, midGhost: t2.mid.ghost, midDragSrc: t2.mid.dragSrc } : null
+    };
+    finish(result);
+  } catch (e) {
+    out.textContent = 'ERR: ' + (e && e.stack || e) + '\n' + log.join('\n');
+    document.title = 'ERR';
+  }
+})();
+</script>
+</body>
+</html>
