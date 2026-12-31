@@ -393,6 +393,10 @@
     overflow-x: auto;
     padding: 10px 2px 4px;
     min-width: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+  .thumb-strip.is-reordering {
+    cursor: grabbing;
   }
   .thumb-item {
     position: relative;
@@ -403,6 +407,10 @@
     border: 2px solid transparent;
     cursor: pointer;
     background: var(--surface-2);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
   }
   .thumb-item.active {
     border-color: var(--accent-2);
@@ -411,6 +419,58 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    display: block;
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
+  /* 드래그 중인 원래 자리(놓일 위치) 표시 */
+  .thumb-item.drag-source {
+    border: 2px dashed var(--accent-2);
+    background: var(--banner-bg);
+  }
+  .thumb-item.drag-source img {
+    opacity: 0.22;
+  }
+  .thumb-item.drag-source .thumb-idx {
+    background: var(--accent-2);
+  }
+  .thumb-item.drag-source .thumb-del {
+    display: none;
+  }
+  /* 손가락·마우스를 따라다니는 들린 썸네일 */
+  .thumb-ghost {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 9999;
+    pointer-events: none;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid var(--accent-2);
+    background: var(--surface-2);
+    box-shadow: 0 12px 26px rgba(15, 23, 42, 0.38);
+    opacity: 0.96;
+    will-change: transform;
+  }
+  .thumb-ghost img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  body.thumb-reordering,
+  body.thumb-reordering * {
+    user-select: none !important;
+    -webkit-user-select: none !important;
+  }
+  .thumb-hint {
+    margin: 2px 2px 0;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--text-muted);
+    display: none;
+  }
+  .thumb-hint.show {
     display: block;
   }
   .thumb-del {
@@ -1141,6 +1201,7 @@
         <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
       </div>
       <div class="thumb-strip" id="thumbStrip" style="display:none;"></div>
+      <p class="thumb-hint" id="thumbHint">썸네일을 끌어 순서를 바꿀 수 있어요 (폰은 길게 눌러서)</p>
     </section>
 
     <!-- 2. 보드판 내용 작성 -->
@@ -1449,6 +1510,7 @@
   const takePhotoBtn = document.getElementById('takePhotoBtn');
   const dropzone = document.getElementById('dropzone');
   const thumbStrip = document.getElementById('thumbStrip');
+  const thumbHint = document.getElementById('thumbHint');
   const clearPhotosBtn = document.getElementById('clearPhotosBtn');
   const photoCountHeader = document.getElementById('photoCountHeader');
   const rowsList = document.getElementById('rowsList');
@@ -2211,13 +2273,18 @@
   }
 
   function renderThumbs() {
+    if (thumbDrag) abortThumbDrag(); // 다시 그리기 전에 진행 중인 드래그가 있으면 정리
     thumbStrip.innerHTML = '';
     thumbStrip.style.display = photos.length ? 'flex' : 'none';
+    thumbHint.classList.toggle('show', photos.length > 1);
     photos.forEach((p, idx) => {
       const item = document.createElement('div');
       item.className = 'thumb-item' + (idx === activeIdx ? ' active' : '');
+      item._photo = p;
       const img = document.createElement('img');
       img.src = p.img.src;
+      img.alt = '';
+      img.draggable = false;
       const idxBadge = document.createElement('span');
       idxBadge.className = 'thumb-idx';
       idxBadge.textContent = idx + 1;
@@ -2237,18 +2304,227 @@
         renderPreview();
       });
       item.addEventListener('click', () => {
+        if (Date.now() < thumbSuppressClickUntil) return; // 방금 드래그로 순서를 바꿨다면 선택으로 치지 않음
         activeIdx = idx;
         scheduleDraftSave();
         renderThumbs();
         renderRowsEditor();
         renderPreview();
       });
+      item.addEventListener('pointerdown', onThumbPointerDown);
       item.appendChild(img);
       item.appendChild(idxBadge);
       item.appendChild(del);
       thumbStrip.appendChild(item);
     });
   }
+
+  // ---- 썸네일을 끌어서 사진 순서 바꾸기 (v43) ----
+  // 폰(터치): 약 220ms 길게 누르면 드래그 시작, 그 전에 움직이면 평소처럼 가로 스크롤·탭
+  // PC(마우스): 누른 채 5px 넘게 움직이면 바로 드래그 시작
+  const THUMB_LONGPRESS_MS = 220;
+  const THUMB_TOUCH_SLOP = 8;
+  const THUMB_MOUSE_SLOP = 5;
+  let thumbDrag = null;
+  let thumbSuppressClickUntil = 0;
+
+  function onThumbPointerDown(e) {
+    if (photos.length < 2 || thumbDrag) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target && e.target.closest && e.target.closest('.thumb-del')) return; // × 삭제 버튼 위에서는 시작 안 함
+    const item = e.currentTarget;
+    const idx = photos.indexOf(item._photo);
+    if (idx < 0) return;
+    const rect = item.getBoundingClientRect();
+    thumbDrag = {
+      pointerId: e.pointerId,
+      pointerType: e.pointerType || 'mouse',
+      idx,
+      source: item,
+      ghost: null,
+      startX: e.clientX,
+      startY: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
+      active: false,
+      timer: null
+    };
+    if (thumbDrag.pointerType !== 'mouse') {
+      thumbDrag.timer = setTimeout(() => {
+        if (!thumbDrag || thumbDrag.active) return;
+        if (Math.hypot(thumbDrag.x - thumbDrag.startX, thumbDrag.y - thumbDrag.startY) > THUMB_TOUCH_SLOP) return;
+        activateThumbDrag();
+      }, THUMB_LONGPRESS_MS);
+    }
+    document.addEventListener('pointermove', onThumbPointerMove, true);
+    document.addEventListener('pointerup', onThumbPointerUp, true);
+    document.addEventListener('pointercancel', onThumbPointerCancel, true);
+    document.addEventListener('touchmove', onThumbTouchMove, { capture: true, passive: false });
+  }
+
+  function activateThumbDrag() {
+    const d = thumbDrag;
+    if (!d || d.active) return;
+    d.active = true;
+    try { clearTimeout(d.timer); } catch (err) {}
+    d.timer = null;
+    d.source.classList.add('drag-source');
+    document.body.classList.add('thumb-reordering');
+    thumbStrip.classList.add('is-reordering');
+    const ghost = document.createElement('div');
+    ghost.className = 'thumb-ghost';
+    ghost.style.width = d.width + 'px';
+    ghost.style.height = d.height + 'px';
+    const img = d.source.querySelector('img');
+    if (img) {
+      const gi = document.createElement('img');
+      gi.src = img.src;
+      gi.alt = '';
+      gi.draggable = false;
+      ghost.appendChild(gi);
+    }
+    const badge = document.createElement('span');
+    badge.className = 'thumb-idx';
+    const srcBadge = d.source.querySelector('.thumb-idx');
+    badge.textContent = srcBadge ? srcBadge.textContent : String(d.idx + 1);
+    ghost.appendChild(badge);
+    document.body.appendChild(ghost);
+    d.ghost = ghost;
+    moveThumbGhost(d.x, d.y);
+    try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) {}
+  }
+
+  function moveThumbGhost(x, y) {
+    const d = thumbDrag;
+    if (!d || !d.ghost) return;
+    d.ghost.style.transform = 'translate3d(' + (x - d.offsetX) + 'px,' + (y - d.offsetY) + 'px,0) scale(1.1) rotate(-2deg)';
+  }
+
+  // 놓일 자리를 손가락 위치에 따라 실시간으로 옮기고 순번 배지를 다시 매긴다
+  function reorderThumbByPointer(x) {
+    const d = thumbDrag;
+    if (!d) return;
+    const stripRect = thumbStrip.getBoundingClientRect();
+    if (x < stripRect.left + 28) thumbStrip.scrollLeft -= 14;
+    else if (x > stripRect.right - 28) thumbStrip.scrollLeft += 14;
+    const siblings = Array.from(thumbStrip.querySelectorAll('.thumb-item')).filter(el => el !== d.source);
+    let beforeEl = null;
+    for (const el of siblings) {
+      const r = el.getBoundingClientRect();
+      if (x < r.left + r.width / 2) { beforeEl = el; break; }
+    }
+    if (beforeEl) {
+      if (d.source.nextElementSibling !== beforeEl) thumbStrip.insertBefore(d.source, beforeEl);
+    } else if (thumbStrip.lastElementChild !== d.source) {
+      thumbStrip.appendChild(d.source);
+    }
+    let n = 0;
+    Array.from(thumbStrip.querySelectorAll('.thumb-item')).forEach(el => {
+      n++;
+      const b = el.querySelector('.thumb-idx');
+      if (b) b.textContent = n;
+    });
+  }
+
+  function onThumbTouchMove(e) {
+    // 드래그 중일 때만 화면 스크롤을 막는다(그 전에는 평소처럼 스크롤·탭 가능)
+    if (thumbDrag && thumbDrag.active && e.cancelable) e.preventDefault();
+  }
+
+  function onThumbPointerMove(e) {
+    const d = thumbDrag;
+    if (!d || (e.pointerId !== undefined && e.pointerId !== d.pointerId)) return;
+    d.x = e.clientX;
+    d.y = e.clientY;
+    if (!d.active) {
+      const dist = Math.hypot(e.clientX - d.startX, e.clientY - d.startY);
+      if (d.pointerType === 'mouse') {
+        if (dist > THUMB_MOUSE_SLOP) activateThumbDrag();
+      } else if (dist > THUMB_TOUCH_SLOP) {
+        clearThumbDragPending(); // 길게 누르기 전에 움직임 = 스크롤·탭으로 보고 드래그 후보를 버린다
+      }
+      return;
+    }
+    if (e.cancelable) e.preventDefault();
+    moveThumbGhost(e.clientX, e.clientY);
+    reorderThumbByPointer(e.clientX);
+  }
+
+  function removeThumbDragListeners() {
+    document.removeEventListener('pointermove', onThumbPointerMove, true);
+    document.removeEventListener('pointerup', onThumbPointerUp, true);
+    document.removeEventListener('pointercancel', onThumbPointerCancel, true);
+    document.removeEventListener('touchmove', onThumbTouchMove, { capture: true });
+  }
+
+  function clearThumbDragPending() {
+    const d = thumbDrag;
+    if (!d || d.active) return;
+    thumbDrag = null;
+    try { clearTimeout(d.timer); } catch (err) {}
+    removeThumbDragListeners();
+  }
+
+  function cleanupThumbDragVisuals(d) {
+    try { clearTimeout(d.timer); } catch (err) {}
+    removeThumbDragListeners();
+    document.body.classList.remove('thumb-reordering');
+    thumbStrip.classList.remove('is-reordering');
+    if (d.ghost) { try { d.ghost.remove(); } catch (err) {} }
+    if (d.source) d.source.classList.remove('drag-source');
+  }
+
+  // 드래그만 끝내고 순서는 그대로 둔다(사진 목록을 다시 그릴 때 등)
+  function abortThumbDrag() {
+    const d = thumbDrag;
+    if (!d) return;
+    thumbDrag = null;
+    cleanupThumbDragVisuals(d);
+  }
+
+  function finishThumbDrag(commit) {
+    const d = thumbDrag;
+    if (!d) return;
+    thumbDrag = null;
+    cleanupThumbDragVisuals(d);
+    if (!d.active) return;
+    thumbSuppressClickUntil = Date.now() + 400;
+    if (commit) {
+      const ordered = Array.from(thumbStrip.querySelectorAll('.thumb-item')).map(el => el._photo).filter(Boolean);
+      if (ordered.length === photos.length) {
+        const activePhoto = (activeIdx >= 0 && activeIdx < photos.length) ? photos[activeIdx] : null;
+        photos.splice(0, photos.length, ...ordered); // 사진 객체(내용·주석·파일명 등)를 통째로 순서만 옮긴다
+        activeIdx = activePhoto ? photos.indexOf(activePhoto) : (photos.length ? 0 : -1);
+        scheduleDraftSave(); // IndexedDB 임시저장에도 바뀐 순서·activeIdx 즉시 반영
+      }
+    }
+    renderThumbs();
+    renderRowsEditor();
+    renderPreview();
+  }
+
+  function onThumbPointerUp(e) {
+    const d = thumbDrag;
+    if (!d || (e.pointerId !== undefined && e.pointerId !== d.pointerId)) return;
+    if (!d.active) { clearThumbDragPending(); return; } // 짧은 탭은 click 핸들러가 사진 선택을 처리
+    finishThumbDrag(true);
+  }
+
+  function onThumbPointerCancel(e) {
+    const d = thumbDrag;
+    if (!d || (e.pointerId !== undefined && e.pointerId !== d.pointerId)) return;
+    if (!d.active) { clearThumbDragPending(); return; }
+    finishThumbDrag(false);
+  }
+
+  // 길게 누르는 동안 브라우저의 이미지 저장·텍스트 선택 메뉴가 끼어들지 않게 한다
+  thumbStrip.addEventListener('contextmenu', (e) => {
+    if (thumbDrag) e.preventDefault();
+  });
 
   function handleFiles(fileList, selectLast = false) {
     const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
